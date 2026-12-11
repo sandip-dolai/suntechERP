@@ -1,96 +1,86 @@
 {% extends 'base/base.html' %}
-{% load static %}
 
 {% block title %}Process Status Master - Suntech ERP{% endblock %}
+{% block breadcrumb %}Masters <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Process Statuses</span>{% endblock %}
 
 {% block content %}
-
-<!-- ================= HEADER ================= -->
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <div>
-        <h2 class="mb-0">Process Status Master</h2>
-        <small class="text-muted">
-            Total Statuses: {{ page_obj.paginator.count }}
-        </small>
-    </div>
-
-    {% if is_admin %}
-    <a href="{% url 'master:process_status_create' %}" class="btn btn-primary">
-        <i class="fa fa-plus"></i> Add Status
-    </a>
-    {% endif %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Process Status Master</h1>
+    <p class="page-subtitle">{{ page_obj.paginator.count }} status{{ page_obj.paginator.count|pluralize:"es" }} · options in the process update dropdown</p>
+  </div>
+  {% if is_admin %}
+  <div class="page-actions">
+    <a href="{% url 'master:process_status_create' %}" class="btn btn-primary"><i class="fa fa-plus"></i> Add Status</a>
+  </div>
+  {% endif %}
 </div>
 
-<!-- ================= MESSAGES ================= -->
-{% if messages %}
-    {% for message in messages %}
-    <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    {% endfor %}
-{% endif %}
+<div class="card">
+  <div class="card-header">
+    {% include "components/search_box.html" %}
+    {% if q %}<span class="text-[13px] text-slate-500">Results for “<span class="font-medium text-slate-700">{{ q }}</span>”</span>{% endif %}
+  </div>
 
-<!-- ================= SEARCH ================= -->
-{% include "components/search_box.html" %}
-
-<!-- ================= TABLE ================= -->
-<table class="table table-hover table-bordered">
-    <thead class="table-primary">
+  <div class="table-wrap">
+    <table class="table-ui table-hover">
+      <thead>
         <tr>
-            <th>Status Name</th>
-            <th class="text-center">Status Color</th>
-            <th class="text-center">Completed</th>
-            <th class="text-center">Active</th>
-            <th class="text-center">Actions</th>
+          <th>Status Name</th>
+          <th>Color</th>
+          <th class="text-center">Marks Completed</th>
+          <th class="text-center">Status</th>
+          {% if is_admin %}<th class="w-20 text-right">Actions</th>{% endif %}
         </tr>
-    </thead>
-    <tbody>
-
+      </thead>
+      <tbody>
         {% for status in page_obj %}
         <tr>
-            <td><strong>{{ status.name }}</strong></td>
-            <td class="text-center">
-                <span class="badge"
-                      style="background-color: {{ status.color_code }};">
-                    {{ status.color_code }}
-                </span>
-            </td>
-            <td class="text-center">
-                {% if status.is_completed %}
-                    <span class="badge bg-success">Yes</span>
-                {% else %}
-                    <span class="badge bg-secondary">No</span>
-                {% endif %}
-            </td>
-            <td class="text-center">
-                {% if status.is_active %}
-                    <span class="badge bg-success">Active</span>
-                {% else %}
-                    <span class="badge bg-secondary">Inactive</span>
-                {% endif %}
-            </td>
-            <td class="text-center">
-                {% if is_admin %}
-                <a href="{% url 'master:process_status_edit' status.pk %}"
-                   class="btn btn-sm btn-primary">
-                    <i class="fa fa-edit"></i>
-                </a>
-                {% endif %}
-            </td>
+          <td>
+            <span class="inline-flex items-center gap-2 font-medium text-slate-900">
+              <span class="size-2.5 rounded-full ring-2 ring-white shadow" style="background-color: {{ status.color_code }};"></span>
+              {{ status.name }}
+            </span>
+          </td>
+          <td>
+            <span class="inline-flex items-center gap-2 font-mono text-xs text-slate-500">
+              <span class="h-5 w-8 rounded border border-slate-200" style="background-color: {{ status.color_code }};"></span>
+              {{ status.color_code }}
+            </span>
+          </td>
+          <td class="text-center">
+            {% if status.is_completed %}<span class="badge badge-green"><i class="fa fa-check"></i> Yes</span>{% else %}<span class="text-slate-400">—</span>{% endif %}
+          </td>
+          <td class="text-center">
+            {% if status.is_active %}<span class="badge badge-dot badge-green">Active</span>{% else %}<span class="badge badge-dot badge-gray">Inactive</span>{% endif %}
+          </td>
+          {% if is_admin %}
+          <td>
+            <div class="flex justify-end">
+              <a href="{% url 'master:process_status_edit' status.pk %}" class="btn btn-icon" title="Edit status" aria-label="Edit {{ status.name }}"><i class="fa fa-pencil"></i></a>
+            </div>
+          </td>
+          {% endif %}
         </tr>
         {% empty %}
         <tr>
-            <td colspan="4" class="text-center text-muted">
-                No statuses found.
-            </td>
+          <td colspan="5">
+            <div class="empty-state">
+              <div class="empty-state-icon"><i class="fa fa-tags"></i></div>
+              {% if q %}
+                <p class="empty-state-title">No statuses match “{{ q }}”</p>
+              {% else %}
+                <p class="empty-state-title">No statuses yet</p>
+                {% if is_admin %}<a href="{% url 'master:process_status_create' %}" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Add Status</a>{% endif %}
+              {% endif %}
+            </div>
+          </td>
         </tr>
         {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
-    </tbody>
-</table>
-
-<!-- ================= PAGINATION ================= -->
-{% include "components/pagination.html" %}
-
+  {% include "components/pagination.html" %}
+</div>
 {% endblock %}

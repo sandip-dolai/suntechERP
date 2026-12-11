@@ -2,63 +2,71 @@
 {% load widget_tweaks %}
 
 {% block title %}{{ title }} - Suntech ERP{% endblock %}
+{% block breadcrumb %}Masters <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'master:process_status_list' %}" class="hover:text-slate-700">Process Statuses</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">{% if form.instance.pk %}Edit{% else %}Create{% endif %}</span>{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-7">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">{{ title }}</h4>
-                </div>
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-
-                        <div class="row">
-                            <div class="col-md-5">
-                                <label class="form-label">
-                                    Status Name <span class="text-danger">*</span>
-                                </label>
-                                {{ form.name|add_class:"form-control" }}
-                                {% if form.name.errors %}
-                                <div class="text-danger small">{{ form.name.errors }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label class="form-label">Color</label>
-                                {{ form.color_code }}
-                            </div>
-                            <div class="col-md-4 ">
-                                <label>&nbsp;</label>
-                                <div class="form-check">
-                                    {{ form.is_active|add_class:"form-check-input" }}
-                                    <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">
-                                        Active
-                                    </label>
-                                </div>
-                                <div class="form-check mt-2">
-                                    {{ form.is_completed|add_class:"form-check-input" }}
-                                    <label class="form-check-label fw-semibold"
-                                        for="{{ form.is_completed.id_for_label }}">
-                                        Marks as Completed
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="d-flex justify-content-end mt-4">
-                            <button type="submit" class="btn btn-primary mr-2">
-                                Save Status
-                            </button>
-                            <a href="{% url 'master:process_status_list' %}" class="btn btn-secondary">
-                                Cancel
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-subtitle">{% if form.instance.pk %}Update {{ form.instance.name }}.{% else %}Add an option for the process update dropdown.{% endif %}</p>
+  </div>
 </div>
+
+<form method="post" novalidate class="mx-auto max-w-3xl"
+      {% if form.instance.pk %}
+        data-confirm="edit" data-confirm-title="Update {{ form.instance.name }}?" data-confirm-text="The status settings will be saved."
+      {% else %}
+        data-confirm="save" data-confirm-title="Create this status?" data-confirm-text="The new status will appear in the process update dropdown."
+      {% endif %}>
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-5"><i class="fa fa-exclamation-circle mt-0.5"></i><div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Status details</h2>
+        <p class="card-subtitle">The color is used for the status badge in reports.</p>
+      </div>
+    </div>
+    <div class="card-body space-y-5">
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_auto]">
+        {% include "components/form_field.html" with field=form.name %}
+        <div>
+          <label class="label" for="{{ form.color_code.id_for_label }}">{{ form.color_code.label }}</label>
+          <div class="flex items-center gap-2">
+            {{ form.color_code|add_class:"h-[38px] w-16 cursor-pointer p-1"|add_error_class:"input-error" }}
+            <span id="color-preview" class="badge badge-gray font-mono">{{ form.color_code.value|default:"" }}</span>
+          </div>
+          {% for e in form.color_code.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {% include "components/form_check.html" with field=form.is_active label="Active" help="Show this status in the dropdown." %}
+        {% include "components/form_check.html" with field=form.is_completed label="Marks as completed" help="Choosing this status completes the process." %}
+      </div>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'master:process_status_list' %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> {% if form.instance.pk %}Update Status{% else %}Save Status{% endif %}</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var input = document.getElementById("{{ form.color_code.id_for_label }}");
+  var preview = document.getElementById("color-preview");
+  if (!input || !preview) return;
+  function sync() { preview.textContent = input.value; }
+  input.addEventListener("input", sync);
+  sync();
+})();
+</script>
 {% endblock %}

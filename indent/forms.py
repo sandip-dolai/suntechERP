@@ -4,7 +4,24 @@ from django.forms import inlineformset_factory, BaseInlineFormSet
 from .models import Indent, IndentItem
 from po.models import PurchaseOrder, PurchaseOrderItem, POProcess
 
-INDENT_PROCESS_IDS = [13, 18, 23]
+
+def indent_processes(purchase_order_id):
+    """
+    PO processes an indent can be raised under: Production processes that
+    have an indent code set in the Department Process Master (e.g. RAW, ACC,
+    PAC). Shared by the form and the AJAX dropdown so both always agree.
+    """
+    if not str(purchase_order_id or "").isdigit():
+        return POProcess.objects.none()
+    return (
+        POProcess.objects.filter(
+            purchase_order_id=purchase_order_id,
+            department_process__department="Production",
+            department_process__code__gt="",
+        )
+        .select_related("department_process")
+        .order_by("department_process__sequence", "department_process__id")
+    )
 
 
 # ======================================================
@@ -20,39 +37,39 @@ class IndentForm(forms.ModelForm):
             "remarks",
         ]
         widgets = {
-            "purchase_order": forms.Select(attrs={"class": "form-control po-select"}),
+            "purchase_order": forms.Select(attrs={"class": "input po-select"}),
             "po_process": forms.Select(
-                attrs={"class": "form-control po-process-select"}
+                attrs={"class": "input po-process-select"}
             ),
             "indent_date": forms.DateInput(
-                attrs={"type": "date", "class": "form-control"}
+                attrs={"type": "date", "class": "input"}
             ),
-            "remarks": forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+            "remarks": forms.Textarea(attrs={"rows": 3, "class": "input"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        # PO is picked by OA number (searchable dropdown); PO no. is shown alongside
+        self.fields["purchase_order"].queryset = (
+            PurchaseOrder.objects.select_related("company").order_by("-id")
+        )
+        self.fields["purchase_order"].label_from_instance = lambda po: po.oa_number
 
         # Start with empty process queryset — populated by PO selection
         self.fields["po_process"].queryset = POProcess.objects.none()
 
         # POST (create): filter processes by submitted PO
         if self.data.get("purchase_order"):
-            po_id = self.data.get("purchase_order")
-            self.fields["po_process"].queryset = POProcess.objects.filter(
-                purchase_order_id=po_id,
-                department_process_id__in=INDENT_PROCESS_IDS,
-                department_process__department="Production",
-            ).select_related("department_process")
+            self.fields["po_process"].queryset = indent_processes(
+                self.data.get("purchase_order")
+            )
 
         # Edit (initial load): filter processes by existing PO
         elif self.instance.pk:
-            po = self.instance.purchase_order
-            self.fields["po_process"].queryset = POProcess.objects.filter(
-                purchase_order=po,
-                department_process_id__in=INDENT_PROCESS_IDS,
-                department_process__department="Production",
-            ).select_related("department_process")
+            self.fields["po_process"].queryset = indent_processes(
+                self.instance.purchase_order_id
+            )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -88,13 +105,13 @@ class IndentItemForm(forms.ModelForm):
         ]
         widgets = {
             "purchase_order_item": forms.Select(
-                attrs={"class": "form-control po-item-select"}
+                attrs={"class": "input po-item-select"}
             ),
             "required_quantity": forms.NumberInput(
-                attrs={"step": "0.001", "class": "form-control"}
+                attrs={"step": "0.001", "class": "input"}
             ),
-            "uom": forms.TextInput(attrs={"class": "form-control"}),
-            "remarks": forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+            "uom": forms.TextInput(attrs={"class": "input"}),
+            "remarks": forms.Textarea(attrs={"rows": 2, "class": "input"}),
         }
 
     def __init__(self, *args, **kwargs):

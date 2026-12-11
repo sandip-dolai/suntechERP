@@ -1,615 +1,351 @@
 {% extends 'base/base.html' %}
-{% load static %}
-{% block title %}Purchase Orders - Suntech ERP{% endblock %}
+{% load static po_extras %}
+{% block title %}Purchase Orders · Suntech ERP{% endblock %}
+{% block breadcrumb %}Purchase Orders <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">PO Operation</span>{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<!-- ================= HEADER ================= -->
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Purchase Orders</h1>
+        <p class="page-subtitle">{{ page_obj.paginator.count }} order{{ page_obj.paginator.count|pluralize }}{% if q %} matching “{{ q }}”{% endif %}</p>
+    </div>
+    {% if is_admin %}
+    <div class="page-actions">
+        <a href="{% url 'po:po_create' %}" class="btn btn-primary"><i class="fa fa-plus"></i> Create PO</a>
+    </div>
+    {% endif %}
+</div>
 
-    <!-- ================= HEADER ================= -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h4 class="mb-0">Purchase Orders</h4>
-            <small class="text-muted">Total: {{ page_obj.paginator.count }}</small>
-        </div>
-        {% if is_admin %}
-        <a href="{% url 'po:po_create' %}" class="btn btn-success btn-sm">
-            <i class="fa fa-plus"></i> Create PO
-        </a>
-        {% endif %}
+<div class="card">
+    <!-- ================= SEARCH ================= -->
+    <div class="card-header">
+        <form method="get" class="flex w-full flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-96">
+                <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" name="q" value="{{ q }}" class="input pl-9" placeholder="Search PO, OA, company or material…">
+            </div>
+            <button type="submit" class="btn btn-secondary">Search</button>
+            {% if q %}
+            <a href="{% url 'po:po_list' %}" class="btn btn-ghost"><i class="fa fa-times"></i> Clear</a>
+            {% endif %}
+        </form>
     </div>
 
-    <!-- ================= SEARCH ================= -->
-    <form method="get" class="mb-3">
-        <div class="row g-2">
-            <div class="col-md-5">
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Search PO / OA / Company / Material">
-            </div>
-            <div class="col-md-auto">
-                <button type="submit" class="btn btn-primary">
-                    <i class="fa fa-search"></i> Search
-                </button>
-            </div>
-            {% if q %}
-            <div class="col-md-auto">
-                <a href="{% url 'po:po_list' %}" class="btn btn-outline-secondary">Clear</a>
-            </div>
-            {% endif %}
-        </div>
-    </form>
-
-    <!-- ── Django messages via SweetAlert ── -->
-    {% if messages %}
-    {% for message in messages %}
-    <script>
-    document.addEventListener("DOMContentLoaded", function () {
-        Swal.fire({
-            icon: "{% if message.tags == 'success' %}success{% elif message.tags == 'error' %}error{% else %}info{% endif %}",
-            title: "{% if message.tags == 'success' %}Done!{% elif message.tags == 'error' %}Error{% else %}Notice{% endif %}",
-            text: "{{ message }}",
-            timer: 10000,
-            timerProgressBar: true,
-            showConfirmButton: true,
-            confirmButtonText: "OK",
-        });
-    });
-    </script>
-    {% endfor %}
-    {% endif %}
-
     <!-- ================= TABLE ================= -->
-    <div class="card">
-        <div class="card-body p-0">
-            <table class="table table-bordered table-hover table-sm mb-0">
-                <thead class="table-primary">
-                    <tr>
-                        <th style="width:40px;" class="text-center">#</th>
-                        <th>PO Number</th>
-                        <th>OA Number</th>
-                        <th>Company</th>
-                        <th class="text-center" style="width:110px;">Items</th>
-                        <th class="text-center">PO Date</th>
-                        <th class="text-center">Delivery Date</th>
-                        <th class="text-center">Department</th>
-                        <th class="text-center">Status</th>
-                        <th class="text-center" style="width:170px;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
+    <div class="table-wrap">
+        <table class="table-ui table-compact table-hover table-fixed min-w-[54rem]">
+            <colgroup>
+                <col class="w-10">
+                <col class="w-[24%]">
+                <col>
+                <col class="w-24">
+                <col class="w-36">
+                <col class="w-28">
+                <col class="w-[8.5rem]">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th class="!text-center">#</th>
+                    <th>PO / OA</th>
+                    <th>Company</th>
+                    <th>Items</th>
+                    <th>PO date / Delivery</th>
+                    <th>Status</th>
+                    <th class="!text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for po in page_obj %}
+                <!-- ── Main PO Row ── -->
+                <tr id="po-row-{{ po.pk }}">
+                    <td class="text-center text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                    <td>
+                        <a href="{% url 'po:po_process_list' po.pk %}" class="block truncate font-semibold text-slate-900 hover:text-blue-600" title="{{ po.po_number }}">{{ po.po_number }}</a>
+                        <span class="block text-xs font-medium text-slate-500">{{ po.oa_number }}</span>
+                    </td>
+                    <td>
+                        <span class="block truncate font-medium text-slate-800" title="{{ po.company.name }}">{{ po.company.name }}</span>
+                        <span class="block truncate text-xs text-slate-500">{{ po.company.code }} <span class="text-slate-300">·</span> {{ po.company.code2 }}</span>
+                        <span class="block truncate text-xs text-slate-400">{{ po.department|default:"—" }}</span>
+                    </td>
 
-                {% for po in page_obj %}
+                    <!-- Items accordion toggle -->
+                    <td>
+                        {% with cnt=po.items.count %}
+                        {% if cnt > 0 %}
+                        <button type="button" class="btn btn-ghost btn-sm -ml-2.5 whitespace-nowrap items-toggle" id="btn-{{ po.pk }}"
+                                onclick="toggleItems({{ po.pk }})" aria-expanded="false" title="Show / hide items">
+                            <i class="fa fa-angle-down text-slate-400 transition-transform" id="icon-{{ po.pk }}"></i>
+                            {{ cnt }} item{{ cnt|pluralize }}
+                        </button>
+                        {% else %}
+                        <span class="text-slate-300">—</span>
+                        {% endif %}
+                        {% endwith %}
+                    </td>
 
-                    <!-- ── Main PO Row ── -->
-                    <tr id="po-row-{{ po.pk }}">
+                    <td class="whitespace-nowrap text-[13px]">
+                        <span class="block">{{ po.po_date|date:"d M Y" }}</span>
+                        <span class="block text-xs text-slate-400" title="Delivery date"><i class="fa fa-truck mr-1"></i>{{ po.delivery_date|date:"d M Y"|default:"—" }}</span>
+                    </td>
+                    <td>
+                        <span class="badge badge-dot {% if po.po_status == 'COMPLETED' %}badge-green{% elif po.po_status == 'PENDING' %}badge-amber{% else %}badge-gray{% endif %}">
+                            {{ po.get_po_status_display }}
+                        </span>
+                    </td>
 
-                        <td class="text-center">
-                            {{ page_obj.start_index|add:forloop.counter0 }}
-                        </td>
-
-                        <td>
-                            <a href="{% url 'po:po_process_list' po.pk %}" class="font-weight-bold">
-                                {{ po.po_number }}
-                            </a>
-                        </td>
-
-                        <td>{{ po.oa_number }}</td>
-                        <td>{{ po.company }}</td>
-
-                        <!-- Items accordion toggle -->
-                        <td class="text-center">
-                            {% with cnt=po.items.count %}
-                            {% if cnt > 0 %}
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-info"
-                                    id="btn-{{ po.pk }}"
-                                    onclick="toggleItems({{ po.pk }})"
-                                    title="Show / hide items">
-                                <i class="fa fa-chevron-down" id="icon-{{ po.pk }}"></i>
-                                {{ cnt }} item{{ cnt|pluralize }}
-                            </button>
-                            {% else %}
-                            <span class="text-muted small">—</span>
-                            {% endif %}
-                            {% endwith %}
-                        </td>
-
-                        <td class="text-center">{{ po.po_date }}</td>
-                        <td class="text-center">{{ po.delivery_date|default:"—" }}</td>
-                        <td class="text-center">{{ po.department|default:"—" }}</td>
-
-                        <td class="text-center">
-                            <span class="badge
-                                {% if po.po_status == 'COMPLETED' %}badge-success
-                                {% elif po.po_status == 'PENDING' %}badge-warning text-dark
-                                {% else %}badge-secondary{% endif %}">
-                                {{ po.get_po_status_display }}
-                            </span>
-                        </td>
-
-                        <td class="text-center">
-                            <a href="{% url 'po:po_process_list' po.pk %}"
-                               class="btn btn-sm btn-info"
-                               title="Processes">
+                    <td>
+                        <div class="flex items-center justify-end gap-0.5">
+                            <a href="{% url 'po:po_process_list' po.pk %}" class="btn btn-icon" title="Processes">
                                 <i class="fa fa-tasks"></i>
                             </a>
 
                             {% if is_admin %}
-
-                            <!-- ── Single button — opens combined modal ── -->
+                            <!-- Opens the combined comments / notes / tasks modal -->
                             <button type="button"
-                                    class="btn btn-sm 
-                                    {% if po.notes_count or po.tasks_count or po.comments_count %}
-                                        btn-warning
-                                    {% else %}
-                                        btn-outline-warning
-                                    {% endif %}
-                                    btn-comment-trigger"
-                                    data-po-id="{{ po.pk }}"
-                                    data-po-number="{{ po.po_number }}"
-                                    title="Comments, Notes &amp; Tasks — {{ po.po_number }}">
-                                <i class="fa fa-comment"></i>
+                                    class="btn btn-icon relative btn-comment-trigger"
+                                    data-po-id="{{ po.pk }}" data-po-number="{{ po.po_number }}"
+                                    title="Comments, notes &amp; tasks — {{ po.po_number }}">
+                                <i class="fa fa-comment-o"></i>
+                                {% if po.notes_count or po.tasks_count or po.comments_count %}
+                                <span class="absolute right-1 top-1 size-1.5 rounded-full bg-amber-500"></span>
+                                {% endif %}
                             </button>
 
-                            <a href="{% url 'po:po_edit' po.pk %}"
-                               class="btn btn-sm btn-primary"
-                               title="Edit">
+                            <a href="{% url 'po:po_edit' po.pk %}" class="btn btn-icon" title="Edit">
                                 <i class="fa fa-pencil"></i>
                             </a>
 
                             {% if po.has_bom or po.has_indent %}
-                            <button type="button"
-                                    class="btn btn-sm btn-secondary"
-                                    disabled
-                                    title="Cannot delete — {% if po.has_bom %}BOM exists{% endif %}{% if po.has_bom and po.has_indent %} &amp; {% endif %}{% if po.has_indent %}Indent exists{% endif %}">
+                            <span class="btn btn-icon cursor-not-allowed !text-slate-300"
+                                  title="Cannot delete — {% if po.has_bom %}BOM exists{% endif %}{% if po.has_bom and po.has_indent %} &amp; {% endif %}{% if po.has_indent %}Indent exists{% endif %}">
                                 <i class="fa fa-lock"></i>
-                            </button>
+                            </span>
                             {% else %}
-                            <form method="post"
-                                  action="{% url 'po:po_delete' po.pk %}"
-                                  class="d-inline delete-po-form"
-                                  data-po="{{ po.po_number }}">
+                            <form method="post" action="{% url 'po:po_delete' po.pk %}" class="inline"
+                                  data-confirm="delete"
+                                  data-confirm-title="Delete PO {{ po.po_number }}?"
+                                  data-confirm-text="This permanently removes the PO with all its items and processes. This cannot be undone.">
                                 {% csrf_token %}
-                                <button type="button"
-                                        class="btn btn-sm btn-danger btn-delete-trigger"
-                                        title="Delete PO {{ po.po_number }}">
-                                    <i class="fa fa-trash"></i>
+                                <button type="submit" class="btn btn-icon danger" title="Delete PO {{ po.po_number }}">
+                                    <i class="fa fa-trash-o"></i>
                                 </button>
                             </form>
                             {% endif %}
                             {% endif %}
+                        </div>
+                    </td>
+                </tr>
 
-                        </td>
-                    </tr>
+                <!-- ── Accordion Items Row ── -->
+                {% if po.items.count > 0 %}
+                <tr id="items-row-{{ po.pk }}" class="hidden">
+                    <td colspan="7" class="!bg-slate-50/80 !px-4 !py-4">
+                        <div class="mb-2.5 flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Items for {{ po.po_number }}</span>
+                            {% if po.has_bom %}<span class="badge badge-blue"><i class="fa fa-clipboard"></i> BOM exists</span>{% endif %}
+                            {% if po.has_indent %}<span class="badge badge-amber"><i class="fa fa-pencil-square-o"></i> Indent exists</span>{% endif %}
+                        </div>
+                        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                            <table class="table-ui table-compact">
+                                <thead>
+                                    <tr>
+                                        <th class="w-10 !text-center">#</th>
+                                        <th class="w-32">Code</th>
+                                        <th>Material description</th>
+                                        <th class="w-24 !text-right">Qty</th>
+                                        <th class="w-20">UOM</th>
+                                        {% if can_view_value %}
+                                        <th class="w-28 !text-right">Unit value</th>
+                                        <th class="w-28 !text-right">Total value</th>
+                                        {% endif %}
+                                        <th class="w-28">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in po.items.all %}
+                                    <tr>
+                                        <td class="text-center text-slate-400">{{ forloop.counter }}</td>
+                                        <td class="text-slate-500">{{ item.material_code|default:"—" }}</td>
+                                        <td>{{ item.material_description }}</td>
+                                        <td class="text-right tabular-nums">{{ item.quantity_value|floatformat:2 }}</td>
+                                        <td>{{ item.uom }}</td>
+                                        {% if can_view_value %}
+                                        <td class="text-right tabular-nums">{{ item.material_value|floatformat:2|default:"—" }}</td>
+                                        <td class="text-right font-medium tabular-nums">
+                                            {% if item.quantity_value and item.material_value %}
+                                                {% with total=item.quantity_value|multiply:item.material_value %}{{ total|floatformat:2 }}{% endwith %}
+                                            {% else %}—{% endif %}
+                                        </td>
+                                        {% endif %}
+                                        <td>
+                                            <span class="badge badge-dot {% if item.status == 'COMPLETED' %}badge-green{% elif item.status == 'INPROCESS' %}badge-amber{% else %}badge-gray{% endif %}">
+                                                {{ item.get_status_display }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </td>
+                </tr>
+                {% endif %}
 
-                    <!-- ── Accordion Items Row ── -->
-                    {% if po.items.count > 0 %}
-                    <tr id="items-row-{{ po.pk }}" style="display:none;">
-                        <td colspan="10" class="p-0">
-                            <div style="background:#f8f9fa;
-                                        border-top:1px solid #dee2e6;
-                                        border-bottom:1px solid #dee2e6;
-                                        padding:10px 16px;">
-
-                                <div class="mb-2">
-                                    <small class="font-weight-bold text-muted">
-                                        <i class="fa fa-list text-info"></i>
-                                        Items for {{ po.po_number }}
-                                    </small>
-                                    {% if po.has_bom %}
-                                    <span class="badge badge-primary ml-2">
-                                        <i class="fa fa-clipboard"></i> BOM exists
-                                    </span>
-                                    {% endif %}
-                                    {% if po.has_indent %}
-                                    <span class="badge badge-warning text-dark ml-1">
-                                        <i class="fa fa-pencil-square-o"></i> Indent exists
-                                    </span>
-                                    {% endif %}
-                                </div>
-
-                                <table class="table table-sm table-bordered mb-0"
-                                       style="background:#fff;">
-                                    <thead class="thead-light">
-                                        <tr>
-                                            <th style="width:35px;" class="text-center">#</th>
-                                            <th style="width:130px;">Code</th>
-                                            <th>Material Description</th>
-                                            <th class="text-center" style="width:90px;">Qty</th>
-                                            <th class="text-center" style="width:70px;">UOM</th>
-                                            {% if can_view_value %}
-                                            <th class="text-center" style="width:100px;">Unit Value</th>
-                                            <th class="text-center" style="width:110px;">Total Value</th>
-                                            {% endif %}
-                                            <th class="text-center" style="width:110px;">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in po.items.all %}
-                                        <tr>
-                                            <td class="text-center">{{ forloop.counter }}</td>
-                                            <td>{{ item.material_code|default:"—" }}</td>
-                                            <td>{{ item.material_description }}</td>
-                                            <td class="text-center">
-                                                {{ item.quantity_value|floatformat:2 }}
-                                            </td>
-                                            <td class="text-center">{{ item.uom }}</td>
-                                            {% if can_view_value %}
-                                            <td class="text-center">
-                                                {{ item.material_value|floatformat:2|default:"—" }}
-                                            </td>
-                                            <td class="text-center">
-                                                {% load po_extras %}
-                                                {% if item.quantity_value and item.material_value %}
-                                                    {% with total=item.quantity_value|multiply:item.material_value %}
-                                                        {{ total|floatformat:2 }}
-                                                    {% endwith %}
-                                                {% else %}
-                                                    —
-                                                {% endif %}
-                                            </td>
-                                            {% endif %}
-                                            <td class="text-center">
-                                                <span class="badge
-                                                    {% if item.status == 'COMPLETED' %}badge-success
-                                                    {% elif item.status == 'INPROCESS' %}badge-warning text-dark
-                                                    {% else %}badge-secondary{% endif %}">
-                                                    {{ item.get_status_display }}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endif %}
-
-                {% empty %}
-                    <tr>
-                        <td colspan="10" class="text-center text-muted py-3">
-                            No Purchase Orders found.
-                        </td>
-                    </tr>
-                {% endfor %}
-
-                </tbody>
-            </table>
-        </div>
+            {% empty %}
+                <tr>
+                    <td colspan="7">
+                        <div class="empty-state">
+                            <div class="empty-state-icon"><i class="fa fa-file-text-o"></i></div>
+                            <p class="empty-state-title">No purchase orders found</p>
+                            <p class="empty-state-text">{% if q %}Try a different search term.{% else %}Create the first purchase order to get started.{% endif %}</p>
+                            {% if is_admin and not q %}<a href="{% url 'po:po_create' %}" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Create PO</a>{% endif %}
+                        </div>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
     </div>
 
     {% include "components/pagination.html" %}
-
 </div>
 
 
 <!-- =====================================================
      COMBINED MODAL — Item Comments + Notes + Tasks
-     Triggered by the single yellow comment button.
 ====================================================== -->
 {% if is_admin %}
-<div class="modal fade" id="poCommentModal" tabindex="-1" role="dialog"
-     aria-labelledby="poCommentModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
-        <div class="modal-content">
+<div class="modal" id="poCommentModal" role="dialog" aria-modal="true" aria-labelledby="poCommentModalLabel" aria-hidden="true">
+    <div class="modal-overlay"></div>
+    <div class="modal-dialog modal-xl flex max-h-[calc(100vh-4rem)] flex-col">
 
-            <!-- Header -->
-            <div class="modal-header bg-warning">
-                <h5 class="modal-title" id="poCommentModalLabel">
-                    <i class="fa fa-comment"></i>
-                    PO — <span id="modal-po-number"></span>
-                </h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+        {% csrf_token %}
+        <!-- Header -->
+        <div class="modal-header">
+            <div class="flex items-center gap-3">
+                <span class="flex size-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600"><i class="fa fa-comment-o"></i></span>
+                <div>
+                    <h3 class="modal-title" id="poCommentModalLabel">PO <span id="modal-po-number"></span></h3>
+                    <p class="text-xs text-slate-500">Item comments, notes and tasks</p>
+                </div>
+            </div>
+            <button type="button" class="btn btn-icon" data-modal-close aria-label="Close"><i class="fa fa-times"></i></button>
+        </div>
+
+        <!-- Tab nav -->
+        <div class="tabs px-5" id="poModalTabs" data-tabs role="tablist">
+            <button type="button" class="tab is-active" id="tab-comments" data-tab-target="#panel-comments" role="tab">
+                <i class="fa fa-comment-o"></i> Item comments
+            </button>
+            <button type="button" class="tab" id="tab-notes" data-tab-target="#panel-notes" role="tab">
+                <i class="fa fa-sticky-note-o"></i> Notes
+                <span class="badge badge-gray" id="notes-count-badge">0</span>
+            </button>
+            <button type="button" class="tab" id="tab-tasks" data-tab-target="#panel-tasks" role="tab">
+                <i class="fa fa-check-square-o"></i> Tasks
+                <span class="badge badge-gray" id="tasks-count-badge">0</span>
+            </button>
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto">
+            <!-- Global loading spinner -->
+            <div id="modal-loading" class="py-16 text-center text-slate-400">
+                <span class="spinner size-6"></span>
+                <p class="mt-3 text-sm">Loading…</p>
             </div>
 
-            <div class="modal-body p-0">
+            <!-- Tab panels — hidden until all 3 fetches complete -->
+            <div id="poModalTabContent" class="hidden">
 
-                <!-- Tab nav -->
-                <ul class="nav nav-tabs px-3 pt-2 bg-light border-bottom" id="poModalTabs" role="tablist">
-                    <li class="nav-item">
-                        <a class="nav-link active" id="tab-comments"
-                           data-toggle="tab" href="#panel-comments" role="tab">
-                            <i class="fa fa-comment-o"></i> Item Comments
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" id="tab-notes"
-                           data-toggle="tab" href="#panel-notes" role="tab">
-                            <i class="fa fa-sticky-note-o"></i> Notes
-                            <span class="badge badge-secondary ml-1" id="notes-count-badge">0</span>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" id="tab-tasks"
-                           data-toggle="tab" href="#panel-tasks" role="tab">
-                            <i class="fa fa-check-square-o"></i> Tasks
-                            <span class="badge badge-secondary ml-1" id="tasks-count-badge">0</span>
-                        </a>
-                    </li>
-                </ul>
-
-                <!-- Global loading spinner -->
-                <div id="modal-loading" class="text-center py-5">
-                    <i class="fa fa-spinner fa-spin fa-2x text-muted"></i>
-                    <p class="text-muted mt-2">Loading...</p>
-                </div>
-
-                <!-- Tab panels — hidden until all 3 fetches complete -->
-                <div class="tab-content" id="poModalTabContent" style="display:none;">
-
-                    <!-- ══════════════════════════
-                         TAB 1 — ITEM COMMENTS
-                    ══════════════════════════ -->
-                    <div class="tab-pane fade show active p-0" id="panel-comments" role="tabpanel">
-                        <table class="table table-bordered table-sm mb-0" id="comment-table">
-                            <thead class="thead-dark">
+                <!-- TAB 1 — ITEM COMMENTS -->
+                <div class="tab-panel is-active" id="panel-comments" role="tabpanel">
+                    <div class="overflow-x-auto">
+                        <table class="table-ui table-compact" id="comment-table">
+                            <thead>
                                 <tr>
-                                    <th style="width:35px;" class="text-center">#</th>
-                                    <th style="width:110px;">Code</th>
-                                    <th>Material Description</th>
-                                    <th class="text-center" style="width:70px;">Qty</th>
-                                    <th class="text-center" style="width:55px;">UOM</th>
-                                    <th style="min-width:260px;">
-                                        Comment
-                                        <small class="text-muted font-weight-normal ml-1">
-                                            (<i class="fa fa-microphone"></i> to dictate)
-                                        </small>
-                                    </th>
-                                    <th class="text-center" style="width:75px;">Save</th>
+                                    <th class="w-10 !text-center">#</th>
+                                    <th class="w-28">Code</th>
+                                    <th>Material description</th>
+                                    <th class="w-20 !text-right">Qty</th>
+                                    <th class="w-16">UOM</th>
+                                    <th class="min-w-[280px]">Comment <span class="ml-1 font-normal normal-case tracking-normal text-slate-400">(<i class="fa fa-microphone"></i> to dictate)</span></th>
+                                    <th class="w-24 !text-center">Save</th>
                                 </tr>
                             </thead>
-                            <tbody id="comment-tbody">
-                                <!-- filled by JS -->
-                            </tbody>
+                            <tbody id="comment-tbody"><!-- filled by JS --></tbody>
                         </table>
                     </div>
-
-                    <!-- ══════════════════════════
-                         TAB 2 — NOTES
-                    ══════════════════════════ -->
-                    <div class="tab-pane fade p-3" id="panel-notes" role="tabpanel">
-
-                        <!-- Add note form -->
-                        <div class="card mb-3 border-warning">
-                            <div class="card-body p-2">
-                                <label class="font-weight-bold small text-muted mb-1">
-                                    <i class="fa fa-pencil"></i> Add New Note
-                                    <small class="font-weight-normal text-muted">&nbsp;Ctrl+Enter to save</small>
-                                </label>
-                                <div class="d-flex align-items-start" style="gap:8px;">
-                                    <textarea id="note-input"
-                                              class="form-control"
-                                              rows="3"
-                                              style="font-size:13px;resize:vertical;"
-                                              placeholder="Type your note here..."></textarea>
-                                    <div class="d-flex flex-column" style="gap:6px;">
-                                        <button type="button" class="mic-btn" id="note-mic-btn"
-                                                title="Click to dictate">
-                                            <i class="fa fa-microphone"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-warning btn-sm"
-                                                id="btn-add-note" title="Save note">
-                                            <i class="fa fa-save"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Thread -->
-                        <div id="notes-list"></div>
-                        <div id="notes-empty" class="text-center text-muted py-4" style="display:none;">
-                            <i class="fa fa-sticky-note-o fa-2x d-block mb-2"></i>
-                            No notes yet. Add the first one above.
-                        </div>
-
-                    </div>
-
-                    <!-- ══════════════════════════
-                         TAB 3 — TASKS
-                    ══════════════════════════ -->
-                    <div class="tab-pane fade p-3" id="panel-tasks" role="tabpanel">
-
-                        <!-- Add task form -->
-                        <div class="card mb-3 border-warning">
-                            <div class="card-body p-2">
-                                <label class="font-weight-bold small text-muted mb-1">
-                                    <i class="fa fa-plus-square-o"></i> Add New Task
-                                    <small class="font-weight-normal text-muted">&nbsp;Enter to add</small>
-                                </label>
-                                <div class="d-flex align-items-center" style="gap:8px;">
-                                    <input type="text"
-                                           id="task-input"
-                                           class="form-control"
-                                           placeholder="Type a task..."
-                                           maxlength="500"
-                                           style="font-size:13px;">
-                                    <button type="button" class="mic-btn" id="task-mic-btn"
-                                            title="Click to dictate">
-                                        <i class="fa fa-microphone"></i>
-                                    </button>
-                                    <button type="button" class="btn btn-warning btn-sm"
-                                            id="btn-add-task" style="white-space:nowrap;">
-                                        <i class="fa fa-plus"></i> Add
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- To-do list -->
-                        <div id="tasks-list"></div>
-                        <div id="tasks-empty" class="text-center text-muted py-4" style="display:none;">
-                            <i class="fa fa-check-square-o fa-2x d-block mb-2"></i>
-                            No tasks yet. Add the first one above.
-                        </div>
-
-                    </div>
-
                 </div>
-                <!-- end tab-content -->
 
+                <!-- TAB 2 — NOTES -->
+                <div class="tab-panel p-5" id="panel-notes" role="tabpanel">
+                    <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                        <label class="label" for="note-input">Add a note <span class="font-normal text-slate-400">· Ctrl+Enter to save</span></label>
+                        <div class="flex items-start gap-2">
+                            <textarea id="note-input" class="input" rows="3" placeholder="Type your note here…"></textarea>
+                            <div class="flex flex-col gap-1.5">
+                                <button type="button" class="mic-btn" id="note-mic-btn" title="Click to dictate"><i class="fa fa-microphone"></i></button>
+                                <button type="button" class="btn btn-primary size-9 p-0" id="btn-add-note" title="Save note"><i class="fa fa-save"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="notes-list"></div>
+                    <div id="notes-empty" class="empty-state hidden py-8">
+                        <div class="empty-state-icon"><i class="fa fa-sticky-note-o"></i></div>
+                        <p class="empty-state-text">No notes yet. Add the first one above.</p>
+                    </div>
+                </div>
+
+                <!-- TAB 3 — TASKS -->
+                <div class="tab-panel p-5" id="panel-tasks" role="tabpanel">
+                    <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                        <label class="label" for="task-input">Add a task <span class="font-normal text-slate-400">· Enter to add</span></label>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="task-input" class="input" placeholder="Type a task…" maxlength="500">
+                            <button type="button" class="mic-btn" id="task-mic-btn" title="Click to dictate"><i class="fa fa-microphone"></i></button>
+                            <button type="button" class="btn btn-primary" id="btn-add-task"><i class="fa fa-plus"></i> Add</button>
+                        </div>
+                    </div>
+                    <div id="tasks-list"></div>
+                    <div id="tasks-empty" class="empty-state hidden py-8">
+                        <div class="empty-state-icon"><i class="fa fa-check-square-o"></i></div>
+                        <p class="empty-state-text">No tasks yet. Add the first one above.</p>
+                    </div>
+                </div>
             </div>
-            <!-- end modal-body -->
+        </div>
 
-            <div class="modal-footer">
-                <small class="text-muted mr-auto">
-                    <i class="fa fa-info-circle"></i>
-                    Admin only. Changes saved instantly.
-                </small>
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-            </div>
-
+        <div class="modal-footer items-center">
+            <p class="mr-auto text-xs text-slate-400"><i class="fa fa-info-circle"></i> Admin only. Each change asks for confirmation, then saves immediately.</p>
+            <button type="button" class="btn btn-secondary" data-modal-close>Close</button>
         </div>
     </div>
 </div>
 {% endif %}
+{% endblock %}
 
-
-<!-- =====================================================
-     STYLES
-====================================================== -->
-<style>
-
-/* ── Mic button ── */
-.mic-btn {
-    flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    border: 2px solid #6c757d;
-    background: #fff;
-    color: #6c757d;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.mic-btn:hover     { border-color: #dc3545; color: #dc3545; }
-.mic-btn.recording { border-color: #dc3545; background: #dc3545; color: #fff; animation: mic-pulse 1s infinite; }
-
-@keyframes mic-pulse {
-    0%   { box-shadow: 0 0 0 0   rgba(220,53,69,0.5); }
-    70%  { box-shadow: 0 0 0 8px rgba(220,53,69,0);   }
-    100% { box-shadow: 0 0 0 0   rgba(220,53,69,0);   }
-}
-
-/* ── Item comment tab ── */
-#comment-table td   { vertical-align: middle; }
-.comment-input-wrap { display: flex; align-items: flex-start; gap: 6px; }
-.comment-textarea {
-    flex: 1;
-    min-height: 58px;
-    font-size: 13px;
-    resize: vertical;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    padding: 6px 8px;
-    transition: border-color 0.2s;
-}
-.comment-textarea:focus {
-    outline: none;
-    border-color: #ffc107;
-    box-shadow: 0 0 0 2px rgba(255,193,7,0.25);
-}
-.btn-save-comment    { white-space: nowrap; }
-.comment-saved-badge { display: none; font-size: 11px; }
-
-/* ── Note card ── */
-.note-card {
-    background: #fffde7;
-    border: 1px solid #ffe082;
-    border-radius: 6px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-    position: relative;
-}
-.note-card .note-meta { font-size: 11px; color: #888; margin-bottom: 4px; }
-.note-card .note-text { font-size: 13px; white-space: pre-wrap; word-break: break-word; padding-right: 38px; }
-.note-card .btn-del-note { position: absolute; top: 8px; right: 8px; }
-
-/* ── Task row ── */
-.task-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    margin-bottom: 6px;
-    background: #fff;
-    transition: background 0.15s;
-}
-.task-item.completed             { background: #f1f8e9; }
-.task-item .task-label           { flex: 1; font-size: 13px; word-break: break-word; }
-.task-item.completed .task-label { text-decoration: line-through; color: #999; }
-.task-item .task-meta            { font-size: 11px; color: #aaa; white-space: nowrap; }
-
-</style>
-
-
-<!-- =====================================================
-     JAVASCRIPT
-====================================================== -->
+{% block extra_js %}
 <script>
-
 // ─────────────────────────────────────────────────────
-// Accordion toggle
+// Items accordion
 // ─────────────────────────────────────────────────────
 function toggleItems(poId) {
     var row  = document.getElementById("items-row-" + poId);
     var icon = document.getElementById("icon-" + poId);
     var btn  = document.getElementById("btn-" + poId);
     if (!row) return;
-    if (row.style.display === "none" || row.style.display === "") {
-        row.style.display = "table-row";
-        icon.className    = "fa fa-chevron-up";
-        btn.classList.remove("btn-outline-info");
-        btn.classList.add("btn-info");
-        btn.style.color   = "#fff";
-    } else {
-        row.style.display = "none";
-        icon.className    = "fa fa-chevron-down";
-        btn.classList.remove("btn-info");
-        btn.classList.add("btn-outline-info");
-        btn.style.color   = "";
-    }
+    var open = row.classList.toggle("hidden") === false;
+    icon.classList.toggle("rotate-180", open);
+    btn.classList.toggle("!bg-blue-50", open);
+    btn.classList.toggle("!text-blue-700", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
-
-// ─────────────────────────────────────────────────────
-// SweetAlert2 delete confirm
-// ─────────────────────────────────────────────────────
-document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".btn-delete-trigger").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-            var form   = btn.closest(".delete-po-form");
-            var poName = form.getAttribute("data-po");
-            Swal.fire({
-                title: "Delete " + poName + "?",
-                html: "This will permanently remove the PO and all its items and processes.<br><br><small class='text-muted'>This action cannot be undone.</small>",
-                icon: "warning",
-                showCancelButton: true,
-                confirmButtonColor: "#dc3545",
-                cancelButtonColor: "#6c757d",
-                confirmButtonText: '<i class="fa fa-trash"></i> Yes, Delete',
-                cancelButtonText: "Cancel",
-                reverseButtons: true,
-            }).then(function (result) {
-                if (result.isConfirmed) { form.submit(); }
-            });
-        });
-    });
-});
-
 
 {% if is_admin %}
 // =====================================================================
-//  COMBINED MODAL LOGIC
+//  COMBINED MODAL — item comments, notes, tasks
 // =====================================================================
 (function () {
 
@@ -618,18 +354,22 @@ document.addEventListener("DOMContentLoaded", function () {
     var noteRecognizer     = null;
     var taskRecognizer     = null;
     var commentRecognizers = {};   // { itemId: SpeechRecognition }
+    var esc                = window.uiEscape;
+    var $id                = function (id) { return document.getElementById(id); };
 
-    // ── CSRF ──────────────────────────────────────────────────────
     function getCsrf() {
-        var el = document.querySelector("[name=csrfmiddlewaretoken]");
+        var el = document.querySelector("#poCommentModal [name=csrfmiddlewaretoken]") ||
+                 document.querySelector("[name=csrfmiddlewaretoken]");
         return el ? el.value : "";
     }
 
-    // ── HTML escape ───────────────────────────────────────────────
-    function esc(s) {
-        return String(s)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    function show(el, on) { el.classList.toggle("hidden", !on); }
+
+    function setCount(badgeId, n) { $id(badgeId).textContent = n; }
+    function getCount(badgeId)    { return parseInt($id(badgeId).textContent || 0, 10) || 0; }
+
+    function micUnsupported() {
+        uiToast("Speech recognition isn't supported in this browser. Try Chrome or Edge.", "warning");
     }
 
     // =================================================================
@@ -640,88 +380,105 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!btn) return;
 
         currentPoId = btn.dataset.poId;
-        document.getElementById("modal-po-number").textContent       = btn.dataset.poNumber;
-        document.getElementById("modal-loading").style.display        = "block";
-        document.getElementById("poModalTabContent").style.display    = "none";
-        document.getElementById("comment-tbody").innerHTML             = "";
-        document.getElementById("notes-list").innerHTML                = "";
-        document.getElementById("tasks-list").innerHTML                = "";
-        document.getElementById("note-input").value                    = "";
-        document.getElementById("task-input").value                    = "";
-        document.getElementById("notes-count-badge").textContent       = "0";
-        document.getElementById("tasks-count-badge").textContent       = "0";
-        document.getElementById("notes-empty").style.display           = "none";
-        document.getElementById("tasks-empty").style.display           = "none";
+        $id("modal-po-number").textContent = btn.dataset.poNumber;
+        $id("modal-loading").innerHTML =
+            '<span class="spinner size-6"></span><p class="mt-3 text-sm">Loading…</p>';
+        show($id("modal-loading"), true);
+        show($id("poModalTabContent"), false);
+        $id("comment-tbody").innerHTML = "";
+        $id("notes-list").innerHTML    = "";
+        $id("tasks-list").innerHTML    = "";
+        $id("note-input").value        = "";
+        $id("task-input").value        = "";
+        setCount("notes-count-badge", 0);
+        setCount("tasks-count-badge", 0);
+        show($id("notes-empty"), false);
+        show($id("tasks-empty"), false);
 
         stopAllMics();
-
-        // Always open on Tab 1
-        $("#poModalTabs a[href='#panel-comments']").tab("show");
-
-        $("#poCommentModal").modal("show");
+        uiShowTab("#tab-comments");          // always open on the first tab
+        uiModal.open("poCommentModal");
         loadAll(currentPoId);
     });
 
     // =================================================================
     // LOAD ALL — 3 parallel fetches
     // =================================================================
+    function getJson(url) {
+        return fetch(url, { credentials: "same-origin" }).then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.json();
+        });
+    }
+
     function loadAll(poId) {
         Promise.all([
-            fetch("/po/" + poId + "/comments/", { credentials: "same-origin" }).then(function (r) { return r.json(); }),
-            fetch("/po/" + poId + "/notes/",    { credentials: "same-origin" }).then(function (r) { return r.json(); }),
-            fetch("/po/" + poId + "/tasks/",    { credentials: "same-origin" }).then(function (r) { return r.json(); }),
+            getJson("/po/" + poId + "/comments/"),
+            getJson("/po/" + poId + "/notes/"),
+            getJson("/po/" + poId + "/tasks/"),
         ])
         .then(function (res) {
             renderComments(res[0].items || []);
             renderNotes(res[1].notes    || []);
             renderTasks(res[2].tasks    || []);
-            document.getElementById("modal-loading").style.display    = "none";
-            document.getElementById("poModalTabContent").style.display = "block";
+            show($id("modal-loading"), false);
+            show($id("poModalTabContent"), true);
         })
         .catch(function () {
-            document.getElementById("modal-loading").innerHTML =
-                '<p class="text-danger text-center py-4">' +
-                '<i class="fa fa-exclamation-triangle"></i> Failed to load data. Please try again.</p>';
+            $id("modal-loading").innerHTML =
+                '<div class="empty-state py-10"><div class="empty-state-icon bg-red-50 text-red-500"><i class="fa fa-exclamation-triangle"></i></div>' +
+                '<p class="empty-state-title">Couldn\'t load this PO</p><p class="empty-state-text">Close the window and try again.</p></div>';
         });
+    }
+
+    // Shared POST/DELETE helper: resolves with the JSON body, rejects on network/HTTP errors.
+    function send(method, url, payload) {
+        var opts = { method: method, credentials: "same-origin", headers: { "X-CSRFToken": getCsrf() } };
+        if (payload !== undefined) {
+            opts.headers["Content-Type"] = "application/json";
+            opts.body = JSON.stringify(payload);
+        }
+        return fetch(url, opts).then(function (r) { return r.json(); });
+    }
+
+    function busy(btn, on, html) {
+        btn.disabled = on;
+        btn.innerHTML = on ? '<span class="spinner"></span>' : html;
     }
 
     // =================================================================
     // TAB 1 — ITEM COMMENTS
     // =================================================================
     function renderComments(items) {
-        var tbody = document.getElementById("comment-tbody");
+        var tbody = $id("comment-tbody");
         tbody.innerHTML = "";
         if (!items || items.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">No items found for this PO.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state py-8"><p class="empty-state-text">No items found for this PO.</p></div></td></tr>';
             return;
         }
         items.forEach(function (item, idx) {
             var tr = document.createElement("tr");
             tr.dataset.itemId = item.id;
             tr.innerHTML =
-                '<td class="text-center text-muted">' + (idx + 1) + '</td>' +
-                '<td><small>' + esc(item.material_code) + '</small></td>' +
-                '<td style="font-size:13px;">' + esc(item.material_description) + '</td>' +
-                '<td class="text-center">' + parseFloat(item.quantity_value).toFixed(2) + '</td>' +
-                '<td class="text-center">' + esc(item.uom) + '</td>' +
+                '<td class="text-center text-slate-400">' + (idx + 1) + '</td>' +
+                '<td class="text-xs text-slate-500">' + esc(item.material_code) + '</td>' +
+                '<td class="text-[13px]">' + esc(item.material_description) + '</td>' +
+                '<td class="text-right tabular-nums">' + parseFloat(item.quantity_value).toFixed(2) + '</td>' +
+                '<td>' + esc(item.uom) + '</td>' +
                 '<td>' +
-                    '<div class="comment-input-wrap">' +
-                        '<textarea class="comment-textarea" id="comment-' + item.id + '" rows="2"' +
-                            ' placeholder="Add comment...">' + esc(item.comment || '') + '</textarea>' +
-                        '<button type="button" class="mic-btn comment-mic-btn"' +
-                            ' data-item-id="' + item.id + '" title="Click to dictate">' +
+                    '<div class="flex items-start gap-2">' +
+                        '<textarea class="input input-sm min-h-[58px] flex-1" id="comment-' + item.id + '" rows="2"' +
+                            ' placeholder="Add a comment…">' + esc(item.comment || "") + '</textarea>' +
+                        '<button type="button" class="mic-btn comment-mic-btn" data-item-id="' + item.id + '" title="Click to dictate">' +
                             '<i class="fa fa-microphone"></i>' +
                         '</button>' +
                     '</div>' +
                 '</td>' +
                 '<td class="text-center">' +
-                    '<button type="button" class="btn btn-sm btn-warning btn-save-comment"' +
-                        ' data-item-id="' + item.id + '">' +
+                    '<button type="button" class="btn btn-secondary btn-sm btn-save-comment" data-item-id="' + item.id + '">' +
                         '<i class="fa fa-save"></i> Save' +
                     '</button>' +
-                    '<span class="badge badge-success comment-saved-badge" id="saved-' + item.id + '">' +
-                        '<i class="fa fa-check"></i> Saved' +
-                    '</span>' +
+                    '<span class="badge badge-green mt-1.5 hidden" id="saved-' + item.id + '"><i class="fa fa-check"></i> Saved</span>' +
                 '</td>';
             tbody.appendChild(tr);
         });
@@ -735,30 +492,33 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function saveComment(itemId) {
-        var textarea = document.getElementById("comment-" + itemId);
+        var textarea = $id("comment-" + itemId);
         var saveBtn  = document.querySelector('.btn-save-comment[data-item-id="' + itemId + '"]');
-        var badge    = document.getElementById("saved-" + itemId);
+        var badge    = $id("saved-" + itemId);
         if (!textarea) return;
-        saveBtn.disabled  = true;
-        saveBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-        fetch("/po/" + currentPoId + "/comments/", {
-            method: "POST", credentials: "same-origin",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
-            body: JSON.stringify({ po_item_id: itemId, comment: textarea.value }),
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            saveBtn.disabled  = false;
-            saveBtn.innerHTML = '<i class="fa fa-save"></i> Save';
-            if (data.success) {
-                badge.style.display = "inline-block";
-                setTimeout(function () { badge.style.display = "none"; }, 2500);
-            } else { alert("Failed to save comment."); }
-        })
-        .catch(function () {
-            saveBtn.disabled  = false;
-            saveBtn.innerHTML = '<i class="fa fa-save"></i> Save';
-            alert("Network error.");
+
+        uiConfirm({
+            tone: "save",
+            title: "Save this comment?",
+            text: textarea.value.trim() ? "The comment will be saved on this item." : "The comment is empty. Saving will clear it.",
+        }).then(function (ok) {
+            if (!ok) return;
+            busy(saveBtn, true);
+            send("POST", "/po/" + currentPoId + "/comments/", { po_item_id: itemId, comment: textarea.value })
+                .then(function (data) {
+                    busy(saveBtn, false, '<i class="fa fa-save"></i> Save');
+                    if (data.success) {
+                        show(badge, true);
+                        setTimeout(function () { show(badge, false); }, 2500);
+                        uiToast("Comment saved.", "success");
+                    } else {
+                        uiToast(data.error || "Failed to save the comment.", "error");
+                    }
+                })
+                .catch(function () {
+                    busy(saveBtn, false, '<i class="fa fa-save"></i> Save');
+                    uiToast("Network error. The comment wasn't saved.", "error");
+                });
         });
     }
 
@@ -766,100 +526,86 @@ document.addEventListener("DOMContentLoaded", function () {
     // TAB 2 — NOTES
     // =================================================================
     function renderNotes(notes) {
-        document.getElementById("notes-count-badge").textContent = notes.length;
-        if (notes.length === 0) {
-            document.getElementById("notes-empty").style.display = "block";
-            return;
-        }
+        setCount("notes-count-badge", notes.length);
+        if (notes.length === 0) { show($id("notes-empty"), true); return; }
         notes.forEach(function (n) { buildNoteCard(n, false); });
     }
 
     function buildNoteCard(n, prepend) {
-        document.getElementById("notes-empty").style.display = "none";
-        var container = document.getElementById("notes-list");
+        show($id("notes-empty"), false);
+        var container = $id("notes-list");
         var div = document.createElement("div");
         div.className      = "note-card";
         div.dataset.noteId = n.id;
         div.innerHTML =
-            '<div class="note-meta">' +
-                '<i class="fa fa-user-o"></i> ' + esc(n.created_by) +
-                ' &nbsp;·&nbsp; <i class="fa fa-clock-o"></i> ' + n.created_at +
-            '</div>' +
+            '<div class="note-meta"><i class="fa fa-user-o"></i> ' + esc(n.created_by) +
+                ' · <i class="fa fa-clock-o"></i> ' + esc(n.created_at) + '</div>' +
             '<div class="note-text">' + esc(n.note) + '</div>' +
-            '<button type="button" class="btn btn-sm btn-outline-danger btn-del-note"' +
-                ' data-note-id="' + n.id + '" title="Delete note">' +
-                '<i class="fa fa-trash"></i>' +
+            '<button type="button" class="btn btn-icon danger btn-del-note" data-note-id="' + n.id + '" title="Delete note">' +
+                '<i class="fa fa-trash-o"></i>' +
             '</button>';
 
-        if (prepend) { container.insertBefore(div, container.firstChild); }
-        else         { container.appendChild(div); }
+        if (prepend) container.insertBefore(div, container.firstChild);
+        else         container.appendChild(div);
 
         div.querySelector(".btn-del-note").addEventListener("click", function () {
             deleteNote(this.dataset.noteId);
         });
     }
 
-    document.getElementById("btn-add-note").addEventListener("click", addNote);
+    $id("btn-add-note").addEventListener("click", addNote);
 
     function addNote() {
-        var text = document.getElementById("note-input").value.trim();
-        if (!text) { document.getElementById("note-input").focus(); return; }
-        var btn = document.getElementById("btn-add-note");
-        btn.disabled  = true;
-        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-        fetch("/po/" + currentPoId + "/notes/", {
-            method: "POST", credentials: "same-origin",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
-            body: JSON.stringify({ note: text }),
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            btn.disabled  = false;
-            btn.innerHTML = '<i class="fa fa-save"></i>';
-            if (data.success) {
-                document.getElementById("note-input").value = "";
-                stopNoteMic();
-                buildNoteCard(data.note, true);
-                var badge = document.getElementById("notes-count-badge");
-                badge.textContent = parseInt(badge.textContent || 0) + 1;
-            } else { alert(data.error || "Failed to save note."); }
-        })
-        .catch(function () {
-            btn.disabled  = false;
-            btn.innerHTML = '<i class="fa fa-save"></i>';
-            alert("Network error.");
-        });
+        var input = $id("note-input");
+        var text  = input.value.trim();
+        if (!text) { input.focus(); return; }
+        var btn = $id("btn-add-note");
+
+        uiConfirm({ tone: "save", title: "Save this note?", text: "The note will be added to PO " + $id("modal-po-number").textContent + "." })
+            .then(function (ok) {
+                if (!ok) return;
+                busy(btn, true);
+                send("POST", "/po/" + currentPoId + "/notes/", { note: text })
+                    .then(function (data) {
+                        busy(btn, false, '<i class="fa fa-save"></i>');
+                        if (data.success) {
+                            input.value = "";
+                            stopNoteMic();
+                            buildNoteCard(data.note, true);
+                            setCount("notes-count-badge", getCount("notes-count-badge") + 1);
+                            uiToast("Note added.", "success");
+                        } else {
+                            uiToast(data.error || "Failed to save the note.", "error");
+                        }
+                    })
+                    .catch(function () {
+                        busy(btn, false, '<i class="fa fa-save"></i>');
+                        uiToast("Network error. The note wasn't saved.", "error");
+                    });
+            });
     }
 
-    document.getElementById("note-input").addEventListener("keydown", function (e) {
-        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { addNote(); }
+    $id("note-input").addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); addNote(); }
     });
 
     function deleteNote(noteId) {
-        Swal.fire({
-            title: "Delete this note?", icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#dc3545", cancelButtonColor: "#6c757d",
-            confirmButtonText: "Yes, delete", cancelButtonText: "Cancel",
-        }).then(function (r) {
-            if (!r.isConfirmed) return;
-            fetch("/po/" + currentPoId + "/notes/", {
-                method: "DELETE", credentials: "same-origin",
-                headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
-                body: JSON.stringify({ note_id: noteId }),
-            })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data.success) {
-                    var el = document.querySelector('.note-card[data-note-id="' + noteId + '"]');
-                    if (el) el.remove();
-                    var badge = document.getElementById("notes-count-badge");
-                    var count = Math.max(0, parseInt(badge.textContent || 0) - 1);
-                    badge.textContent = count;
-                    if (count === 0) document.getElementById("notes-empty").style.display = "block";
-                } else { alert("Failed to delete note."); }
-            })
-            .catch(function () { alert("Network error."); });
+        uiConfirm({ tone: "delete", title: "Delete this note?", text: "This can't be undone." }).then(function (ok) {
+            if (!ok) return;
+            send("DELETE", "/po/" + currentPoId + "/notes/", { note_id: noteId })
+                .then(function (data) {
+                    if (data.success) {
+                        var el = document.querySelector('.note-card[data-note-id="' + noteId + '"]');
+                        if (el) el.remove();
+                        var count = Math.max(0, getCount("notes-count-badge") - 1);
+                        setCount("notes-count-badge", count);
+                        if (count === 0) show($id("notes-empty"), true);
+                        uiToast("Note deleted.", "success");
+                    } else {
+                        uiToast("Failed to delete the note.", "error");
+                    }
+                })
+                .catch(function () { uiToast("Network error. The note wasn't deleted.", "error"); });
         });
     }
 
@@ -867,265 +613,194 @@ document.addEventListener("DOMContentLoaded", function () {
     // TAB 3 — TASKS
     // =================================================================
     function renderTasks(tasks) {
-        document.getElementById("tasks-count-badge").textContent = tasks.length;
-        if (tasks.length === 0) {
-            document.getElementById("tasks-empty").style.display = "block";
-            return;
-        }
+        setCount("tasks-count-badge", tasks.length);
+        if (tasks.length === 0) { show($id("tasks-empty"), true); return; }
         tasks.forEach(function (t) { buildTaskRow(t); });
     }
 
     function buildTaskRow(t) {
-        document.getElementById("tasks-empty").style.display = "none";
-        var list = document.getElementById("tasks-list");
-        var div  = document.createElement("div");
+        show($id("tasks-empty"), false);
+        var div = document.createElement("div");
         div.className      = "task-item" + (t.is_completed ? " completed" : "");
         div.dataset.taskId = t.id;
         div.innerHTML =
-            '<input type="checkbox" class="task-checkbox" data-task-id="' + t.id + '"' +
-                (t.is_completed ? " checked" : "") +
-                ' style="width:18px;height:18px;cursor:pointer;flex-shrink:0;">' +
+            '<input type="checkbox" class="checkbox task-checkbox" data-task-id="' + t.id + '"' + (t.is_completed ? " checked" : "") + ' aria-label="Mark task done">' +
             '<span class="task-label">' + esc(t.task) + '</span>' +
-            '<span class="task-meta" id="task-meta-' + t.id + '">' + t.updated_at + '</span>' +
-            '<button type="button" class="btn btn-sm btn-outline-danger btn-del-task"' +
-                ' data-task-id="' + t.id + '" title="Remove task">' +
-                '<i class="fa fa-minus"></i>' +
+            '<span class="task-meta" id="task-meta-' + t.id + '">' + esc(t.updated_at) + '</span>' +
+            '<button type="button" class="btn btn-icon danger btn-del-task" data-task-id="' + t.id + '" title="Remove task">' +
+                '<i class="fa fa-trash-o"></i>' +
             '</button>';
-        list.appendChild(div);
+        $id("tasks-list").appendChild(div);
 
-        div.querySelector(".task-checkbox").addEventListener("change", function () {
-            toggleTask(t.id, div);
-        });
-        div.querySelector(".btn-del-task").addEventListener("click", function () {
-            deleteTask(t.id, div);
-        });
+        div.querySelector(".task-checkbox").addEventListener("change", function () { toggleTask(t.id, div, this); });
+        div.querySelector(".btn-del-task").addEventListener("click", function () { deleteTask(t.id, div); });
     }
 
-    document.getElementById("btn-add-task").addEventListener("click", addTask);
+    $id("btn-add-task").addEventListener("click", addTask);
 
     function addTask() {
-        var input = document.getElementById("task-input");
+        var input = $id("task-input");
         var text  = input.value.trim();
         if (!text) { input.focus(); return; }
-        var btn = document.getElementById("btn-add-task");
-        btn.disabled  = true;
-        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-        fetch("/po/" + currentPoId + "/tasks/", {
-            method: "POST", credentials: "same-origin",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
-            body: JSON.stringify({ task: text }),
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            btn.disabled  = false;
-            btn.innerHTML = '<i class="fa fa-plus"></i> Add';
-            if (data.success) {
-                input.value = "";
-                stopTaskMic();
-                buildTaskRow(data.task);
-                var badge = document.getElementById("tasks-count-badge");
-                badge.textContent = parseInt(badge.textContent || 0) + 1;
-            } else { alert(data.error || "Failed to add task."); }
-        })
-        .catch(function () {
-            btn.disabled  = false;
-            btn.innerHTML = '<i class="fa fa-plus"></i> Add';
-            alert("Network error.");
+        var btn = $id("btn-add-task");
+
+        uiConfirm({ tone: "save", title: "Add this task?", text: text }).then(function (ok) {
+            if (!ok) return;
+            busy(btn, true);
+            send("POST", "/po/" + currentPoId + "/tasks/", { task: text })
+                .then(function (data) {
+                    busy(btn, false, '<i class="fa fa-plus"></i> Add');
+                    if (data.success) {
+                        input.value = "";
+                        stopTaskMic();
+                        buildTaskRow(data.task);
+                        setCount("tasks-count-badge", getCount("tasks-count-badge") + 1);
+                        uiToast("Task added.", "success");
+                    } else {
+                        uiToast(data.error || "Failed to add the task.", "error");
+                    }
+                })
+                .catch(function () {
+                    busy(btn, false, '<i class="fa fa-plus"></i> Add');
+                    uiToast("Network error. The task wasn't added.", "error");
+                });
         });
     }
 
-    document.getElementById("task-input").addEventListener("keydown", function (e) {
-        if (e.key === "Enter") { addTask(); }
+    $id("task-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); addTask(); }
     });
 
-    function toggleTask(taskId, divEl) {
-        fetch("/po/" + currentPoId + "/tasks/" + taskId + "/toggle/", {
-            method: "POST", credentials: "same-origin",
-            headers: { "X-CSRFToken": getCsrf() },
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            if (data.success) {
-                if (data.is_completed) { divEl.classList.add("completed"); }
-                else                   { divEl.classList.remove("completed"); }
-                var meta = document.getElementById("task-meta-" + taskId);
-                if (meta) meta.textContent = data.updated_at;
-            } else {
-                var cb = divEl.querySelector(".task-checkbox");
-                if (cb) cb.checked = !cb.checked;
-                alert("Failed to update task.");
-            }
-        })
-        .catch(function () {
-            var cb = divEl.querySelector(".task-checkbox");
-            if (cb) cb.checked = !cb.checked;
-            alert("Network error.");
+    function toggleTask(taskId, divEl, cb) {
+        var done = cb.checked;
+        uiConfirm({
+            tone: "edit",
+            title: done ? "Mark this task as done?" : "Reopen this task?",
+            confirmText: done ? "Yes, mark done" : "Yes, reopen",
+            text: divEl.querySelector(".task-label").textContent,
+        }).then(function (ok) {
+            if (!ok) { cb.checked = !done; return; }
+            cb.disabled = true;
+            send("POST", "/po/" + currentPoId + "/tasks/" + taskId + "/toggle/")
+                .then(function (data) {
+                    cb.disabled = false;
+                    if (data.success) {
+                        divEl.classList.toggle("completed", !!data.is_completed);
+                        cb.checked = !!data.is_completed;
+                        var meta = $id("task-meta-" + taskId);
+                        if (meta) meta.textContent = data.updated_at;
+                    } else {
+                        cb.checked = !done;
+                        uiToast("Failed to update the task.", "error");
+                    }
+                })
+                .catch(function () {
+                    cb.disabled = false;
+                    cb.checked = !done;
+                    uiToast("Network error. The task wasn't updated.", "error");
+                });
         });
     }
 
     function deleteTask(taskId, divEl) {
-        Swal.fire({
-            title: "Remove this task?", icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#dc3545", cancelButtonColor: "#6c757d",
-            confirmButtonText: "Yes, remove", cancelButtonText: "Cancel",
-        }).then(function (r) {
-            if (!r.isConfirmed) return;
-            fetch("/po/" + currentPoId + "/tasks/" + taskId + "/delete/", {
-                method: "POST", credentials: "same-origin",
-                headers: { "X-CSRFToken": getCsrf() },
-            })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data.success) {
-                    divEl.remove();
-                    var badge = document.getElementById("tasks-count-badge");
-                    var count = Math.max(0, parseInt(badge.textContent || 0) - 1);
-                    badge.textContent = count;
-                    if (count === 0) document.getElementById("tasks-empty").style.display = "block";
-                } else { alert("Failed to remove task."); }
-            })
-            .catch(function () { alert("Network error."); });
-        });
+        uiConfirm({ tone: "delete", title: "Remove this task?", text: divEl.querySelector(".task-label").textContent, confirmText: "Yes, remove" })
+            .then(function (ok) {
+                if (!ok) return;
+                send("POST", "/po/" + currentPoId + "/tasks/" + taskId + "/delete/")
+                    .then(function (data) {
+                        if (data.success) {
+                            divEl.remove();
+                            var count = Math.max(0, getCount("tasks-count-badge") - 1);
+                            setCount("tasks-count-badge", count);
+                            if (count === 0) show($id("tasks-empty"), true);
+                            uiToast("Task removed.", "success");
+                        } else {
+                            uiToast("Failed to remove the task.", "error");
+                        }
+                    })
+                    .catch(function () { uiToast("Network error. The task wasn't removed.", "error"); });
+            });
     }
 
     // =================================================================
-    // SPEECH — Item comment rows
+    // SPEECH — shared recogniser factory
     // =================================================================
-    function toggleCommentMic(itemId) {
-        if (!SR) { alert("Speech recognition not supported. Try Chrome or Edge."); return; }
-        stopNoteMic(); stopTaskMic();
+    function startDictation(field, btn, onStop) {
+        var rec = new SR();
+        rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+        var existing = field.value;
+        rec.onstart  = function () { btn.classList.add("recording"); };
+        rec.onresult = function (ev) {
+            var interim = "", fin = "";
+            for (var i = ev.resultIndex; i < ev.results.length; i++) {
+                if (ev.results[i].isFinal) fin += ev.results[i][0].transcript + " ";
+                else interim += ev.results[i][0].transcript;
+            }
+            if (fin) existing += fin;
+            field.value = existing + interim;
+        };
+        rec.onerror = function (ev) {
+            if (ev.error === "not-allowed") uiToast("Microphone permission was denied.", "error");
+            onStop();
+        };
+        rec.onend = function () { field.value = existing; onStop(); };
+        rec.start();
+        return rec;
+    }
 
-        var micBtn   = document.querySelector('.comment-mic-btn[data-item-id="' + itemId + '"]');
-        var textarea = document.getElementById("comment-" + itemId);
-
-        if (commentRecognizers[itemId]) {
-            try { commentRecognizers[itemId].stop(); } catch(e) {} return;
-        }
+    function stopCommentMics() {
         Object.keys(commentRecognizers).forEach(function (id) {
-            try { commentRecognizers[id].stop(); } catch(e) {}
+            try { commentRecognizers[id].stop(); } catch (e) {}
             var m = document.querySelector('.comment-mic-btn[data-item-id="' + id + '"]');
             if (m) m.classList.remove("recording");
         });
         commentRecognizers = {};
-
-        var rec = new SR();
-        rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
-        var existing = textarea.value;
-
-        rec.onstart  = function () { commentRecognizers[itemId] = rec; micBtn.classList.add("recording"); };
-        rec.onresult = function (ev) {
-            var interim = "", fin = "";
-            for (var i = ev.resultIndex; i < ev.results.length; i++) {
-                if (ev.results[i].isFinal) { fin += ev.results[i][0].transcript + " "; }
-                else { interim += ev.results[i][0].transcript; }
-            }
-            if (fin) existing += fin;
-            textarea.value = existing + interim;
-        };
-        rec.onerror  = function (ev) { if (ev.error === "not-allowed") alert("Microphone permission denied."); _stopCMic(itemId); };
-        rec.onend    = function () { textarea.value = existing; _stopCMic(itemId); };
-        rec.start();
-    }
-    function _stopCMic(itemId) {
-        delete commentRecognizers[itemId];
-        var m = document.querySelector('.comment-mic-btn[data-item-id="' + itemId + '"]');
-        if (m) m.classList.remove("recording");
     }
 
-    // =================================================================
-    // SPEECH — Note textarea
-    // =================================================================
-    document.getElementById("note-mic-btn").addEventListener("click", function () {
-        if (!SR) { alert("Speech recognition not supported. Try Chrome or Edge."); return; }
+    // Item comment rows
+    function toggleCommentMic(itemId) {
+        if (!SR) { micUnsupported(); return; }
+        if (commentRecognizers[itemId]) { try { commentRecognizers[itemId].stop(); } catch (e) {} return; }
+        stopNoteMic(); stopTaskMic(); stopCommentMics();
+
+        var micBtn = document.querySelector('.comment-mic-btn[data-item-id="' + itemId + '"]');
+        commentRecognizers[itemId] = startDictation($id("comment-" + itemId), micBtn, function () {
+            delete commentRecognizers[itemId];
+            micBtn.classList.remove("recording");
+        });
+    }
+
+    // Note textarea
+    $id("note-mic-btn").addEventListener("click", function () {
+        if (!SR) { micUnsupported(); return; }
         if (noteRecognizer) { stopNoteMic(); return; }
-        stopTaskMic();
-        Object.keys(commentRecognizers).forEach(function (id) { try { commentRecognizers[id].stop(); } catch(e) {} });
-        commentRecognizers = {};
-
-        var textarea = document.getElementById("note-input");
-        var btn      = document.getElementById("note-mic-btn");
-        var existing = textarea.value;
-
-        noteRecognizer = new SR();
-        noteRecognizer.lang = "en-US"; noteRecognizer.continuous = true; noteRecognizer.interimResults = true;
-
-        noteRecognizer.onstart  = function () { btn.classList.add("recording"); };
-        noteRecognizer.onresult = function (e) {
-            var interim = "", fin = "";
-            for (var i = e.resultIndex; i < e.results.length; i++) {
-                if (e.results[i].isFinal) { fin += e.results[i][0].transcript + " "; }
-                else { interim += e.results[i][0].transcript; }
-            }
-            if (fin) existing += fin;
-            textarea.value = existing + interim;
-        };
-        noteRecognizer.onerror  = function (ev) { if (ev.error === "not-allowed") alert("Microphone permission denied."); stopNoteMic(); };
-        noteRecognizer.onend    = function () { textarea.value = existing; stopNoteMic(); };
-        noteRecognizer.start();
+        stopTaskMic(); stopCommentMics();
+        noteRecognizer = startDictation($id("note-input"), this, stopNoteMic);
     });
 
     function stopNoteMic() {
-        if (noteRecognizer) { try { noteRecognizer.stop(); } catch(e) {} noteRecognizer = null; }
-        var btn = document.getElementById("note-mic-btn");
-        if (btn) btn.classList.remove("recording");
+        if (noteRecognizer) { var r = noteRecognizer; noteRecognizer = null; try { r.stop(); } catch (e) {} }
+        $id("note-mic-btn").classList.remove("recording");
     }
 
-    // =================================================================
-    // SPEECH — Task input
-    // =================================================================
-    document.getElementById("task-mic-btn").addEventListener("click", function () {
-        if (!SR) { alert("Speech recognition not supported. Try Chrome or Edge."); return; }
+    // Task input
+    $id("task-mic-btn").addEventListener("click", function () {
+        if (!SR) { micUnsupported(); return; }
         if (taskRecognizer) { stopTaskMic(); return; }
-        stopNoteMic();
-        Object.keys(commentRecognizers).forEach(function (id) { try { commentRecognizers[id].stop(); } catch(e) {} });
-        commentRecognizers = {};
-
-        var input    = document.getElementById("task-input");
-        var btn      = document.getElementById("task-mic-btn");
-        var existing = input.value;
-
-        taskRecognizer = new SR();
-        taskRecognizer.lang = "en-US"; taskRecognizer.continuous = true; taskRecognizer.interimResults = true;
-
-        taskRecognizer.onstart  = function () { btn.classList.add("recording"); };
-        taskRecognizer.onresult = function (e) {
-            var interim = "", fin = "";
-            for (var i = e.resultIndex; i < e.results.length; i++) {
-                if (e.results[i].isFinal) { fin += e.results[i][0].transcript + " "; }
-                else { interim += e.results[i][0].transcript; }
-            }
-            if (fin) existing += fin;
-            input.value = existing + interim;
-        };
-        taskRecognizer.onerror  = function (ev) { if (ev.error === "not-allowed") alert("Microphone permission denied."); stopTaskMic(); };
-        taskRecognizer.onend    = function () { input.value = existing; stopTaskMic(); };
-        taskRecognizer.start();
+        stopNoteMic(); stopCommentMics();
+        taskRecognizer = startDictation($id("task-input"), this, stopTaskMic);
     });
 
     function stopTaskMic() {
-        if (taskRecognizer) { try { taskRecognizer.stop(); } catch(e) {} taskRecognizer = null; }
-        var btn = document.getElementById("task-mic-btn");
-        if (btn) btn.classList.remove("recording");
+        if (taskRecognizer) { var r = taskRecognizer; taskRecognizer = null; try { r.stop(); } catch (e) {} }
+        $id("task-mic-btn").classList.remove("recording");
     }
 
-    // =================================================================
-    // Stop all mics — called on open and on modal close
-    // =================================================================
-    function stopAllMics() {
-        stopNoteMic();
-        stopTaskMic();
-        Object.keys(commentRecognizers).forEach(function (id) {
-            try { commentRecognizers[id].stop(); } catch(e) {}
-        });
-        commentRecognizers = {};
-    }
+    function stopAllMics() { stopNoteMic(); stopTaskMic(); stopCommentMics(); }
 
-    $("#poCommentModal").on("hidden.bs.modal", function () { stopAllMics(); });
+    $id("poCommentModal").addEventListener("modal:close", stopAllMics);
 
 })();
 {% endif %}
-
 </script>
-
 {% endblock %}

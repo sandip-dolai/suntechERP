@@ -22,25 +22,25 @@ class ProcessStatusMasterForm(forms.ModelForm):
         widgets = {
             "name": forms.TextInput(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                     "placeholder": "Enter status name (e.g. COMPLETED)",
                 }
             ),
             "color_code": forms.TextInput(
                 attrs={
                     "type": "color",
-                    "class": "form-control",
+                    "class": "input",
                     "title": "Choose status color",
                 }
             ),
             "is_active": forms.CheckboxInput(
                 attrs={
-                    "class": "form-check-input",
+                    "class": "checkbox",
                 }
             ),
             "is_completed": forms.CheckboxInput(
                 attrs={
-                    "class": "form-check-input",
+                    "class": "checkbox",
                 }
             ),
         }
@@ -60,10 +60,10 @@ class DepartmentProcessMasterForm(forms.ModelForm):
                 }
             ),
             "has_item_tracking": forms.CheckboxInput(
-                attrs={"class": "form-check-input"}
+                attrs={"class": "checkbox"}
             ),
             "excludes_from_completion": forms.CheckboxInput(
-                attrs={"class": "form-check-input"}
+                attrs={"class": "checkbox"}
             ),
         }
 

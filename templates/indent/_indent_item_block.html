@@ -1,0 +1,102 @@
+{% load widget_tweaks indent_extras %}{% comment %}
+  One indent item (PO item + qty) with its sub-items table.
+  Rendered for each formset form, and once inside <template id="indent-item-template"> with
+  idx="__prefix__" (the JS swaps that for the next form index).
+{% endcomment %}
+<div class="indent-item-block border-b border-slate-200 last:border-b-0"
+     data-form-index="{{ idx }}"
+     {% if item_form.instance.pk %}data-item-id="{{ item_form.instance.pk }}"{% endif %}>
+
+  <!-- ── PO item row ── -->
+  <div class="flex items-start gap-3 bg-white px-4 py-4 sm:px-5">
+    <span class="row-index mt-7 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">{{ counter }}</span>
+
+    <div class="grid min-w-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
+      <div class="required md:col-span-5">
+        <label class="label">PO Item</label>
+        {{ item_form.purchase_order_item|add_error_class:"input-error"|attr:"data-placeholder:Select PO item" }}
+        {% for e in item_form.purchase_order_item.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+      <div class="required md:col-span-2">
+        <label class="label">Required Qty</label>
+        {{ item_form.required_quantity|add_error_class:"input-error" }}
+        {% for e in item_form.required_quantity.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+      <div class="md:col-span-2">
+        <label class="label">UOM</label>
+        {{ item_form.uom|add_error_class:"input-error" }}
+        {% for e in item_form.uom.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+      <div class="md:col-span-3">
+        <label class="label">Remarks</label>
+        {{ item_form.remarks|add_class:"min-h-[38px] resize-y"|attr:"rows:1"|add_error_class:"input-error" }}
+        {% for e in item_form.remarks.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+
+    {{ item_form.id }}
+    {{ item_form.DELETE|add_class:"hidden" }}
+
+    <button type="button" class="btn btn-icon danger remove-item-row mt-6" title="Remove item" aria-label="Remove item"><i class="fa fa-trash-o"></i></button>
+  </div>
+  {% for e in item_form.non_field_errors %}<p class="field-error px-5 pb-2">{{ e }}</p>{% endfor %}
+
+  <!-- ── Sub-items ── -->
+  <div class="sub-items-section border-t border-dashed border-slate-200 bg-slate-50/70 px-4 pb-4 pt-3 sm:px-5 sm:pl-[3.75rem]">
+    <div class="mb-3 flex flex-wrap items-end gap-2">
+      <div class="w-full sm:w-72">
+        <label class="label"><i class="fa fa-sitemap mr-1 text-blue-600"></i> Load from BOM</label>
+        <select class="input input-sm bom-select" data-form-index="{{ idx }}" data-placeholder="Pick a BOM" data-search="false">
+          <option value="">— Pick a BOM —</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm add-manual-sub" data-form-index="{{ idx }}" title="Add a blank manual sub-item">
+        <i class="fa fa-pencil"></i> Add Manual
+      </button>
+      <p class="help-text mb-1.5 ml-auto hidden lg:block">Pick a BOM and a PO item to load its parts, or add parts manually.</p>
+    </div>
+
+    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <table class="table-ui table-compact sub-items-table min-w-[760px]" data-form-index="{{ idx }}">
+        <thead>
+          <tr>
+            <th class="w-10 text-center">#</th>
+            <th>Item <span class="text-red-500">*</span></th>
+            <th class="w-32">Size</th>
+            <th class="w-28">Qty <span class="text-red-500">*</span></th>
+            <th>Material <span class="text-red-500">*</span></th>
+            <th>Remarks</th>
+            <th class="w-20">Source</th>
+            <th class="w-12"></th>
+          </tr>
+        </thead>
+        <tbody class="sub-items-body">
+          {% if mode == "edit" and existing_sub_items and item_form.instance.pk %}
+            {% for sub in existing_sub_items|dict_key:item_form.instance.pk %}
+            <tr class="sub-item-row">
+              <td class="sub-row-index text-center text-slate-400">{{ forloop.counter }}</td>
+              <td>
+                <input type="hidden" name="sub_bom_item_id-{{ idx }}-{{ forloop.counter0 }}" value="{{ sub.bom_item_id|default:'' }}" class="sub-bom-item-id-input">
+                <input type="text" name="sub_item-{{ idx }}-{{ forloop.counter0 }}" value="{{ sub.item }}" class="input input-sm" required>
+              </td>
+              <td><input type="text" name="sub_size-{{ idx }}-{{ forloop.counter0 }}" value="{{ sub.size }}" class="input input-sm"></td>
+              <td><input type="number" name="sub_quantity-{{ idx }}-{{ forloop.counter0 }}" value="{{ sub.quantity }}" class="input input-sm" step="0.01" min="0.01" required></td>
+              <td><input type="text" name="sub_material-{{ idx }}-{{ forloop.counter0 }}" value="{{ sub.material }}" class="input input-sm" required></td>
+              <td><input type="text" name="sub_remarks-{{ idx }}-{{ forloop.counter0 }}" value="{{ sub.remarks }}" class="input input-sm"></td>
+              <td>{% if sub.bom_item_id %}<span class="badge badge-blue" title="BOM linked">BOM</span>{% else %}<span class="badge badge-gray">Manual</span>{% endif %}</td>
+              <td class="text-center"><button type="button" class="btn btn-icon danger remove-sub-row" title="Remove sub-item"><i class="fa fa-times"></i></button></td>
+            </tr>
+            {% empty %}
+            <tr class="sub-empty-row"><td colspan="8" class="py-3 text-center text-[13px] text-slate-400">Select BOM then PO Item to auto-load items, or add manually.</td></tr>
+            {% endfor %}
+          {% else %}
+            <tr class="sub-empty-row"><td colspan="8" class="py-3 text-center text-[13px] text-slate-400">Select BOM then PO Item to auto-load items, or add manually.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Hidden count field: updated by JS before submit -->
+    <input type="hidden" name="sub_item_count-{{ idx }}" class="sub-item-count" value="0">
+  </div>
+</div>

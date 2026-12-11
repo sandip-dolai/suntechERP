@@ -1,63 +1,43 @@
-{% load static %}
-
-<header class="header">
-  <div class="page-brand">
-    <a class="link">
-      <span class="brand">SUNTECH ERP</span>
-      <span class="brand-mini">SUN</span>
-    </a>
+{# Right side of the top bar (notifications + user menu). The bar itself is in base/base.html. #}
+<div class="flex items-center gap-1 sm:gap-2">
+  <!-- Notifications -->
+  <div class="dropdown">
+    <button type="button" class="btn btn-icon relative size-9" data-dropdown-toggle aria-expanded="false" aria-label="Notifications">
+      <i class="fa fa-bell-o text-[17px]"></i>
+      <span id="notification-badge" class="count-badge absolute -right-0.5 -top-0.5 hidden ring-2 ring-white"></span>
+    </button>
+    <div class="dropdown-menu w-[min(22rem,calc(100vw-2rem))] p-0">
+      <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <span class="text-sm font-semibold text-slate-900">Notifications</span>
+        <a href="{% url 'notifications:notification_list' %}" class="text-xs font-medium">View all</a>
+      </div>
+      <div id="notification-list" class="max-h-96 overflow-y-auto p-1">
+        <div class="px-3 py-6 text-center text-[13px] text-slate-400">Loading…</div>
+      </div>
+    </div>
   </div>
 
-  <div class="flexbox flex-1">
-
-    <!-- LEFT TOOLBAR -->
-    <ul class="nav navbar-toolbar">
-      <li>
-        <a class="nav-link sidebar-toggler js-sidebar-toggler">
-          <i class="ti-menu"></i>
-        </a>
-      </li>
-    </ul>
-
-    <!-- RIGHT TOOLBAR -->
-    <ul class="nav navbar-toolbar">
-
-      <!-- 🔔 NOTIFICATION -->
-      <li class="dropdown dropdown-notification">
-        <a class="nav-link dropdown-toggle link cursor-pointer"
-           data-toggle="dropdown"
-           aria-expanded="false">
-
-          <i class="fa fa-bell"></i>
-
-          <!-- 🔴 BADGE (ALWAYS PRESENT) -->
-          <span id="notification-badge"
-                class="badge badge-danger"
-                style="display:none;">
-          </span>
-        </a>
-
-        <!-- 📜 DROPDOWN LIST (ALWAYS PRESENT) -->
-        <ul id="notification-list"
-            class="dropdown-menu dropdown-menu-right"
-            style="width:320px;">
-
-          <li class="dropdown-item text-muted">
-            Loading notifications…
-          </li>
-
-        </ul>
-      </li>
-
-      <!-- 👤 USER -->
-      <li class="dropdown dropdown-user">
-        <a class="nav-link dropdown-toggle link"
-           data-toggle="dropdown">
-          <img src="{% static 'assets/img/admin-avatar.png' %}" />
-          <span>{{ user.username }}</span>
-        </a>
-      </li>
-
-    </ul>
+  <!-- User -->
+  <div class="dropdown">
+    <button type="button" class="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-100" data-dropdown-toggle aria-expanded="false">
+      <span class="avatar">{{ user.first_name|default:user.username|slice:":1" }}{{ user.last_name|slice:":1" }}</span>
+      <span class="hidden text-left sm:block">
+        <span class="block max-w-40 truncate text-[13px] font-semibold leading-4 text-slate-800">{{ user.get_full_name|default:user.username }}</span>
+        <span class="block text-xs leading-4 text-slate-500">{{ user.department|default:"User" }}</span>
+      </span>
+      <i class="fa fa-angle-down hidden text-slate-400 sm:block"></i>
+    </button>
+    <div class="dropdown-menu w-56">
+      <div class="border-b border-slate-100 px-3 py-2.5">
+        <div class="truncate text-[13px] font-semibold text-slate-900">{{ user.get_full_name|default:user.username }}</div>
+        <div class="truncate text-xs text-slate-500">@{{ user.username }}</div>
+      </div>
+      <div class="p-1">
+        <a href="{% url 'notifications:notification_list' %}" class="dropdown-item"><i class="fa fa-bell-o w-4 text-slate-400"></i> Notifications</a>
+        <button type="button" class="dropdown-item text-red-600 hover:bg-red-50 hover:text-red-700" onclick="confirmLogout(event)">
+          <i class="fa fa-sign-out w-4"></i> Log out
+        </button>
+      </div>
+    </div>
   </div>
-</header>
+</div>

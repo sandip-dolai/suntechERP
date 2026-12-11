@@ -1,0 +1,81 @@
+{# One BOM item, shown on two lines. `row` is a dict of posted/saved values, or empty for the "+ Add Item" template. #}
+<tbody class="bom-item border-b border-slate-200 {% if row.errors %}bom-item-error [&>tr>td]:bg-red-50/60{% endif %}">
+    <!-- Line 1: type, name, dimensions, density, weight, qty -->
+    <tr class="line1">
+        <td rowspan="2" class="!border-b-0 text-center align-middle">
+            <span class="row-index inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-500"></span>
+        </td>
+        <td class="!border-b-0 !pb-1.5 align-bottom">
+            <input type="hidden" name="line_id[]" value="{{ row.line_id|default:'' }}">
+            <select name="item_type[]" class="input input-sm item-type-select"
+                    data-placeholder="Select type" data-search="false">
+                <option value=""></option>
+                {% for value, label in item_types %}
+                <option value="{{ value }}" {% if row.item_type == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td class="!border-b-0 !pb-1.5 align-bottom">
+            <input type="text" name="item[]" class="input input-sm"
+                   value="{{ row.item|default:'' }}" placeholder="Item name" maxlength="255">
+        </td>
+        <td class="dims-cell !border-b-0 !pb-1.5 align-bottom">
+            <div class="dims-hint flex h-[34px] items-center rounded-md border border-dashed border-slate-300 px-2.5 text-xs text-slate-400">Select a type first</div>
+            <div class="dims flex gap-1.5">
+                {# All five inputs are always posted; only the ones for the chosen type are shown #}
+                <label class="dim hidden min-w-0 flex-1" data-dim="outer_dia"><span class="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">OD</span>
+                    <input type="number" name="outer_dia[]" class="input input-sm dim-input"
+                           value="{{ row.outer_dia|default:'' }}" step="0.01" min="0"></label>
+                <label class="dim hidden min-w-0 flex-1" data-dim="inner_dia"><span class="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">ID</span>
+                    <input type="number" name="inner_dia[]" class="input input-sm dim-input"
+                           value="{{ row.inner_dia|default:'' }}" step="0.01" min="0"></label>
+                <label class="dim hidden min-w-0 flex-1" data-dim="length"><span class="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Length</span>
+                    <input type="number" name="length[]" class="input input-sm dim-input"
+                           value="{{ row.length|default:'' }}" step="0.01" min="0"></label>
+                <label class="dim hidden min-w-0 flex-1" data-dim="width"><span class="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Width</span>
+                    <input type="number" name="width[]" class="input input-sm dim-input"
+                           value="{{ row.width|default:'' }}" step="0.01" min="0"></label>
+                <label class="dim hidden min-w-0 flex-1" data-dim="thickness"><span class="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Thickness</span>
+                    <input type="number" name="thickness[]" class="input input-sm dim-input"
+                           value="{{ row.thickness|default:'' }}" step="0.01" min="0"></label>
+            </div>
+        </td>
+        <td class="!border-b-0 !pb-1.5 align-bottom">
+            <input type="number" name="density[]" class="input input-sm density-input"
+                   value="{{ row.density|default:'' }}" step="0.001" min="0" placeholder="g/cm³">
+        </td>
+        <td class="!border-b-0 !pb-1.5 align-bottom">
+            <input type="text" class="input input-sm weight-output text-right font-semibold tabular-nums !text-slate-900"
+                   value="{{ row.weight|default_if_none:'' }}" readonly tabindex="-1" placeholder="auto">
+        </td>
+        <td class="!border-b-0 !pb-1.5 align-bottom">
+            <input type="number" name="quantity[]" class="input input-sm"
+                   value="{{ row.quantity|default:'' }}" step="1" min="1" placeholder="0">
+        </td>
+        <td rowspan="2" class="!border-b-0 text-center align-middle">
+            <button type="button" class="btn btn-icon danger remove-row" title="Remove item" aria-label="Remove item">
+                <i class="fa fa-trash-o"></i>
+            </button>
+        </td>
+    </tr>
+    <!-- Line 2: material, sizes, remarks (+ this item's errors) -->
+    <tr class="line2">
+        <td colspan="6" class="!pt-0 !pb-3">
+            <div class="grid grid-cols-4 gap-1.5">
+                <input type="text" name="material[]" class="input input-sm"
+                       value="{{ row.material|default:'' }}" placeholder="Material" maxlength="255">
+                <input type="text" name="finished_size[]" class="input input-sm"
+                       value="{{ row.finished_size|default:'' }}" placeholder="Finished size" maxlength="100">
+                <input type="text" name="raw_material_size[]" class="input input-sm"
+                       value="{{ row.raw_material_size|default:'' }}" placeholder="Raw material size" maxlength="100">
+                <input type="text" name="remarks[]" class="input input-sm"
+                       value="{{ row.remarks|default:'' }}" placeholder="Remarks (optional)">
+            </div>
+            {% if row.errors %}
+            <div class="row-errors mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-red-600">
+                {% for e in row.errors %}<span><i class="fa fa-exclamation-circle"></i> {{ e }}</span>{% endfor %}
+            </div>
+            {% endif %}
+        </td>
+    </tr>
+</tbody>

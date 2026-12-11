@@ -13,6 +13,4 @@ urlpatterns = [
     path("report/", views.bom_report, name="bom_report"),
     path("report/excel/", views.bom_report_excel, name="bom_report_excel"),
     path("<int:pk>/print/", views.bom_print, name="bom_print"),
-    # AJAX
-    path("ajax-po-items/", views.bom_po_items, name="bom_po_items"),
 ]

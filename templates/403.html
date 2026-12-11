@@ -1,26 +1,18 @@
 {% extends "base/base.html" %}
 
-{% block title %}Unauthorized - Suntech ERP{% endblock %}
+{% block title %}Access denied · Suntech ERP{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-
-    <div class="text-center">
-        <h1 class="display-4 text-danger">403</h1>
-        <h3 class="mb-3">Unauthorized Access</h3>
-
-        <p class="text-muted mb-4">
-            You do not have permission to view this page.
-        </p>
-
-        <a href="javascript:history.back()" class="btn btn-secondary">
-            <i class="fa fa-arrow-left"></i> Go Back
-        </a>
-
-        <a href="/" class="btn btn-success ms-2">
-            <i class="fa fa-home"></i> Go to Dashboard
-        </a>
+<div class="flex min-h-[60vh] items-center justify-center">
+  <div class="max-w-md text-center">
+    <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 text-2xl ring-8 ring-white shadow-sm"><i class="fa fa-lock"></i></span>
+    <p class="mt-6 text-sm font-semibold text-slate-400">Error 403</p>
+    <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Access denied</h1>
+    <p class="mt-2 text-sm text-slate-500">You don’t have permission to view this page.</p>
+    <div class="mt-8 flex justify-center gap-2">
+      <a href="javascript:history.back()" class="btn btn-secondary"><i class="fa fa-arrow-left"></i> Go back</a>
+      <a href="/" class="btn btn-primary"><i class="fa fa-home"></i> Go to dashboard</a>
     </div>
-
+  </div>
 </div>
 {% endblock %}

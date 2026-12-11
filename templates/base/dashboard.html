@@ -1,12 +1,44 @@
 {% extends 'base/base.html' %}
 
-{% block title %}
-  Dashboard - Suntech ERP
-{% endblock %}
+{% block title %}Dashboard · Suntech ERP{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+
 {% block content %}
-  {% if user.is_authenticated %}
-    <h1>Welcome, {{ user.first_name }}</h1>
-  {% else %}
-    <h1>You are not logged in.</h1>
-  {% endif %}
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Welcome back, {{ user.first_name|default:user.username }} 👋</h1>
+      <p class="page-subtitle">Here’s where you can jump back into your work.</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <a href="{% url 'po:po_list' %}" class="card group p-5 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
+      <span class="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><i class="fa fa-file-text-o"></i></span>
+      <h3 class="mt-4 text-sm font-semibold text-slate-900">Purchase Orders</h3>
+      <p class="mt-1 text-[13px] text-slate-500">Create, track and update POs and their processes.</p>
+      <span class="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-blue-600">Open <i class="fa fa-arrow-right transition group-hover:translate-x-0.5"></i></span>
+    </a>
+    <a href="{% url 'po:po_report' %}" class="card group p-5 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
+      <span class="flex size-10 items-center justify-center rounded-lg bg-violet-50 text-violet-600"><i class="fa fa-bar-chart"></i></span>
+      <h3 class="mt-4 text-sm font-semibold text-slate-900">PO Reports</h3>
+      <p class="mt-1 text-[13px] text-slate-500">Summaries, items and process status across orders.</p>
+      <span class="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-blue-600">Open <i class="fa fa-arrow-right transition group-hover:translate-x-0.5"></i></span>
+    </a>
+    {% if user.department in "Production Admin" %}
+    <a href="{% url 'indent:indent_list' %}" class="card group p-5 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
+      <span class="flex size-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600"><i class="fa fa-pencil-square-o"></i></span>
+      <h3 class="mt-4 text-sm font-semibold text-slate-900">Indents</h3>
+      <p class="mt-1 text-[13px] text-slate-500">Raise and follow material, tool and packing indents.</p>
+      <span class="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-blue-600">Open <i class="fa fa-arrow-right transition group-hover:translate-x-0.5"></i></span>
+    </a>
+    {% endif %}
+    {% if user.department in "Design Admin" %}
+    <a href="{% url 'bom:bom_list' %}" class="card group p-5 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
+      <span class="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><i class="fa fa-clipboard"></i></span>
+      <h3 class="mt-4 text-sm font-semibold text-slate-900">Bill of Materials</h3>
+      <p class="mt-1 text-[13px] text-slate-500">Ring and plate items with automatic weights.</p>
+      <span class="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-blue-600">Open <i class="fa fa-arrow-right transition group-hover:translate-x-0.5"></i></span>
+    </a>
+    {% endif %}
+  </div>
 {% endblock %}

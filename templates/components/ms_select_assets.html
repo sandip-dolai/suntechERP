@@ -1,0 +1,651 @@
+{% comment %}
+  Project-wide dropdown design (no jQuery needed). Loaded once by base/base.html.
+
+  1) Every plain <select> on the page is converted automatically. The native
+     <select> stays in the form (hidden) as the real field, so Django forms,
+     .val(), required and 'change' handlers keep working.
+       data-plain            → leave this select as a browser dropdown
+       data-placeholder="…"  → text when nothing is picked (default: the empty option's text)
+       data-search="true|false" → force the search box on/off
+                               (default: shown when there are more than 8 options)
+       data-empty-text="…"   → message when the list is empty
+     Options replaced by page scripts (.html/.append) and values set in code (.val)
+     are picked up automatically; rows added later are converted too.
+
+  2) Hand-written markup is still supported (reports, indent OA/Process):
+     .ms-wrapper[data-mode=single|multi][data-placeholder][data-required] containing
+     <select class="ms-native">, .ms-trigger, .ms-panel (.ms-search optional, .ms-options
+     with label.ms-option[data-label] > checkbox). After replacing such a select's
+     <option>s call msRebuild(selectEl).
+
+  User picks fire a bubbling 'change' event on the native select.
+{% endcomment %}
+<style>
+/* ==============================================================
+   COMMON DROPDOWN
+   ============================================================== */
+:root {
+    /* matches the Tailwind .input control (frontend/app.css) */
+    --ms-border: #cbd5e1;          /* slate-300 */
+    --ms-radius: 8px;
+    --ms-shadow: 0 10px 30px -6px rgba(15, 23, 42, .16), 0 2px 6px rgba(15, 23, 42, .05);
+    --ms-primary: #2563eb;         /* blue-600 */
+    --ms-primary-soft: #eff6ff;    /* blue-50 */
+    --ms-ring: rgba(59, 130, 246, .2);
+    --ms-text: #0f172a;            /* slate-900 */
+    --ms-muted: #94a3b8;           /* slate-400 */
+}
+
+.ms-wrapper { position: relative; width: 100%; }
+
+/* Native select: invisible but focusable, so browser "required" messages still work */
+.ms-wrapper .ms-native {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.ms-trigger {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: 38px;
+    padding: .5rem .75rem;
+    border: 1px solid var(--ms-border);
+    border-radius: var(--ms-radius);
+    background: #fff;
+    font-size: .875rem;
+    line-height: 1.25rem;
+    color: var(--ms-text);
+    cursor: pointer;
+    box-shadow: 0 1px 2px 0 rgba(15, 23, 42, .04);
+    transition: border-color .15s, box-shadow .15s;
+}
+.ms-trigger:hover,
+.ms-trigger:focus,
+.ms-wrapper.open .ms-trigger { border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px var(--ms-ring); }
+.ms-wrapper.ms-error .ms-trigger { border-color: #f87171; }
+
+.ms-wrapper.ms-sm .ms-trigger { min-height: 34px; padding: .375rem .625rem; font-size: .8125rem; border-radius: 6px; }
+
+.ms-wrapper.ms-disabled .ms-trigger { background: #f1f5f9; color: #64748b; cursor: not-allowed; box-shadow: none; }
+.ms-wrapper.ms-disabled .ms-trigger:hover { border-color: var(--ms-border); }
+
+.ms-trigger-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ms-trigger-text.placeholder { color: var(--ms-muted); }
+
+.ms-badge {
+    background: var(--ms-primary);
+    color: #fff;
+    border-radius: 999px;
+    font-size: .7rem;
+    padding: 1px 7px;
+    flex-shrink: 0;
+}
+
+.ms-caret { color: var(--ms-muted); font-size: .75rem; transition: transform .15s; }
+.ms-wrapper.open .ms-caret { transform: rotate(180deg); }
+
+/* Panel is positioned with position:fixed when opened (see placePanel) so it is
+   never clipped by scrolling tables (.table-responsive). */
+.ms-panel {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 1060;
+    background: #fff;
+    border: 1px solid var(--ms-border);
+    border-color: #e2e8f0;
+    border-radius: 10px;
+    box-shadow: var(--ms-shadow);
+    overflow: hidden;
+    display: none;
+    text-align: left;
+}
+.ms-wrapper.open .ms-panel { display: block; }
+
+.ms-search { padding: .5rem; border-bottom: 1px solid #eef1f4; }
+.ms-search-input {
+    width: 100%;
+    border: 1px solid var(--ms-border);
+    border-radius: 6px;
+    padding: .4rem .65rem;
+    font-size: .8125rem;
+    outline: none;
+}
+.ms-search-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px var(--ms-ring); }
+
+.ms-actions {
+    display: flex;
+    justify-content: space-between;
+    padding: .4rem .75rem;
+    font-size: .78rem;
+    border-bottom: 1px solid #eef1f4;
+    background: #f8fafc;
+}
+.ms-actions a { color: var(--ms-primary); text-decoration: none; cursor: pointer; }
+.ms-actions a:hover { text-decoration: underline; }
+
+.ms-options { max-height: 260px; overflow-y: auto; padding: .25rem; }
+
+.ms-group-label {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: var(--ms-muted);
+    padding: .55rem .9rem .25rem;
+}
+
+.ms-option {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .45rem .65rem;
+    border-radius: 6px;
+    font-size: .8125rem;
+    font-weight: normal;
+    color: var(--ms-text);
+    cursor: pointer;
+    margin: 0;
+    white-space: normal;
+}
+.ms-option:hover { background: var(--ms-primary-soft); }
+.ms-option input { margin: 0; accent-color: var(--ms-primary); cursor: pointer; flex-shrink: 0; }
+.ms-option.hidden { display: none; }
+.ms-option.ms-option-empty { color: var(--ms-muted); }
+.ms-option.ms-option-disabled { color: #cbd5e1; cursor: not-allowed; }
+
+.ms-empty { padding: .6rem .9rem; font-size: .8rem; color: var(--ms-muted); text-align: center; }
+
+.ms-error-text {
+    display: none;
+    color: #dc2626;
+    font-size: .75rem;
+    font-weight: 500;
+    margin-top: .25rem;
+}
+.ms-wrapper.ms-error + .ms-error-text,
+.ms-wrapper.ms-error ~ .ms-error-text { display: block; }
+</style>
+
+<script>
+(function () {
+    if (window.__msSelectLoaded) return;   // guard against a second include
+    window.__msSelectLoaded = true;
+
+    var SEARCH_MIN_OPTIONS = 8;            // auto search box when more options than this
+    var initialised = new WeakSet();       // wrappers already wired (clones are not)
+
+    function cleanText(text) {
+        // "— All Companies —" → "All Companies", "---------" → ""
+        return (text || '').replace(/^[\s—–\-]+|[\s—–\-]+$/g, '').trim();
+    }
+
+    // ==================================================================
+    // WIRE ONE WRAPPER
+    // ==================================================================
+    function initMultiSelect(wrapper) {
+        if (initialised.has(wrapper)) return;
+        initialised.add(wrapper);
+        wrapper.classList.remove('open');
+
+        var mode = wrapper.dataset.mode || 'multi';
+        var isAuto = 'auto' in wrapper.dataset;
+        var placeholder = wrapper.dataset.placeholder || 'Select...';
+        var trigger = wrapper.querySelector('.ms-trigger');
+        var triggerText = wrapper.querySelector('.ms-trigger-text');
+        var panel = wrapper.querySelector('.ms-panel');
+        var nativeSelect = wrapper.querySelector('.ms-native');
+        var optionsBox = wrapper.querySelector('.ms-options');
+        var searchBox = wrapper.querySelector('.ms-search');
+        var searchInput = wrapper.querySelector('.ms-search-input');
+        var selectAllBtn = wrapper.querySelector('.ms-select-all');
+        var clearBtn = wrapper.querySelector('.ms-clear');
+
+        nativeSelect.tabIndex = -1;
+
+        // Options are looked up on each use so the list can be rebuilt.
+        function optionEls() {
+            return Array.prototype.slice.call(wrapper.querySelectorAll('.ms-option'));
+        }
+        function checkboxes() {
+            return optionEls().map(function (o) { return o.querySelector('input[type=checkbox]'); });
+        }
+
+        // checkboxes → native select
+        function syncNative() {
+            nativeSelect.__msSyncing = true;
+            try {
+                if (mode === 'single') {
+                    var checked = checkboxes().filter(function (b) { return b.checked; })[0];
+                    nativeSelect.value = checked ? checked.value : '';
+                } else {
+                    var checkedVals = checkboxes()
+                        .filter(function (b) { return b.checked; })
+                        .map(function (b) { return b.value; });
+                    Array.prototype.forEach.call(nativeSelect.options, function (opt) {
+                        opt.selected = checkedVals.indexOf(opt.value) !== -1;
+                    });
+                }
+            } finally {
+                nativeSelect.__msSyncing = false;
+            }
+        }
+
+        // native select → checkboxes (after page scripts set .val() etc.)
+        function syncFromNative() {
+            var vals = Array.prototype.map.call(nativeSelect.selectedOptions || [], function (o) { return o.value; });
+            if (mode === 'single' && vals.length === 0) vals = [''];
+            checkboxes().forEach(function (b) { b.checked = vals.indexOf(b.value) !== -1; });
+            updateState();
+        }
+
+        function updateState() {
+            wrapper.classList.toggle('ms-disabled', nativeSelect.disabled);
+            updateTriggerText();
+        }
+
+        function updateTriggerText() {
+            var existingBadge = wrapper.querySelector('.ms-badge');
+            if (existingBadge) existingBadge.remove();
+
+            var checkedLabels = [];
+            optionEls().forEach(function (o) {
+                var box = o.querySelector('input[type=checkbox]');
+                if (box.checked && box.value !== '') checkedLabels.push(o.dataset.label);
+            });
+
+            if (checkedLabels.length === 0) {
+                triggerText.textContent = placeholder;
+                triggerText.classList.add('placeholder');
+            } else {
+                triggerText.classList.remove('placeholder');
+                if (checkedLabels.length <= 2) {
+                    triggerText.textContent = checkedLabels.join(', ');
+                } else {
+                    triggerText.textContent = checkedLabels.slice(0, 2).join(', ');
+                    var badge = document.createElement('span');
+                    badge.className = 'ms-badge';
+                    badge.textContent = '+' + (checkedLabels.length - 2);
+                    triggerText.after(badge);
+                }
+            }
+        }
+
+        // Tell page scripts the value changed (user actions only — never on init).
+        function notifyChange() {
+            wrapper.classList.remove('ms-error');
+            nativeSelect.__msDispatching = true;
+            try {
+                nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            } finally {
+                nativeSelect.__msDispatching = false;
+            }
+        }
+
+        // ---------------- open / close ----------------
+        function placePanel() {
+            var r = trigger.getBoundingClientRect();
+            var width = Math.max(r.width, 220);
+            var left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+            panel.style.position = 'fixed';
+            panel.style.right = 'auto';
+            panel.style.left = left + 'px';
+            panel.style.width = width + 'px';
+            var h = panel.offsetHeight;
+            var spaceBelow = window.innerHeight - r.bottom;
+            var top = (spaceBelow < h + 8 && r.top > h + 8) ? r.top - h - 4 : r.bottom + 4;
+            panel.style.top = top + 'px';
+        }
+
+        function closePanel() { wrapper.classList.remove('open'); }
+        function openPanel() {
+            if (nativeSelect.disabled) return;
+            document.querySelectorAll('.ms-wrapper.open').forEach(function (w) {
+                if (w !== wrapper) w.classList.remove('open');
+            });
+            if (searchInput) {
+                searchInput.value = '';
+                filterOptions('');
+            }
+            wrapper.classList.add('open');
+            placePanel();
+            if (searchInput && (!searchBox || searchBox.style.display !== 'none')) searchInput.focus();
+        }
+
+        trigger.addEventListener('click', function (e) {
+            e.stopPropagation();
+            wrapper.classList.contains('open') ? closePanel() : openPanel();
+        });
+        trigger.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                openPanel();
+            }
+        });
+
+        // ---------------- picking ----------------
+        // Delegated 'change' on the checkboxes (works for rebuilt options too).
+        optionsBox.addEventListener('change', function (e) {
+            var box = e.target;
+            if (!box.matches('.ms-option input[type=checkbox]')) return;
+
+            if (mode === 'single') {
+                // required: clicking the selected option again keeps it selected
+                if (!box.checked && 'required' in wrapper.dataset) {
+                    box.checked = true;
+                    closePanel();
+                    trigger.focus();
+                    return;
+                }
+                if (box.checked) {
+                    checkboxes().forEach(function (b) {
+                        if (b !== box) b.checked = false;
+                    });
+                } else {
+                    // un-ticked → fall back to the "All …" / empty option if listed
+                    var emptyBox = checkboxes().filter(function (b) { return b.value === ''; })[0];
+                    if (emptyBox) emptyBox.checked = true;
+                }
+                syncNative();
+                updateTriggerText();
+                closePanel();
+                trigger.focus();
+            } else {
+                syncNative();
+                updateTriggerText();
+            }
+            notifyChange();
+        });
+
+        if (selectAllBtn) {
+            selectAllBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                optionEls().forEach(function (o) {
+                    var b = o.querySelector('input[type=checkbox]');
+                    if (!o.classList.contains('hidden') && !b.disabled) b.checked = true;
+                });
+                syncNative();
+                updateTriggerText();
+                notifyChange();
+            });
+        }
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                checkboxes().forEach(function (b) { b.checked = false; });
+                syncNative();
+                updateTriggerText();
+                notifyChange();
+            });
+        }
+
+        // ---------------- search ----------------
+        function filterOptions(q) {
+            optionEls().forEach(function (o) {
+                var label = (o.dataset.label || '').toLowerCase();
+                o.classList.toggle('hidden', label.indexOf(q) === -1);
+            });
+            wrapper.querySelectorAll('.ms-group-label').forEach(function (gl) {
+                var next = gl.nextElementSibling;
+                var anyVisible = false;
+                while (next && next.classList.contains('ms-option')) {
+                    if (!next.classList.contains('hidden')) anyVisible = true;
+                    next = next.nextElementSibling;
+                }
+                gl.style.display = anyVisible ? '' : 'none';
+            });
+        }
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                filterOptions(searchInput.value.trim().toLowerCase());
+            });
+        }
+
+        // ---------------- rebuild from native <option>s ----------------
+        // Auto-converted selects list a labelled empty option too (e.g. "All Companies")
+        // unless required; Django's bare "---------" and hand-written wrappers skip it
+        // (it just means "nothing picked").
+        function rebuild() {
+            optionsBox.innerHTML = '';
+            var required = 'required' in wrapper.dataset;
+            var realCount = 0;
+
+            function addOption(opt) {
+                var isEmpty = opt.value === '';
+                var emptyText = isEmpty ? cleanText(opt.textContent) : '';
+                if (isEmpty && (!isAuto || required || mode === 'multi' || !emptyText)) return;
+                if (!isEmpty) realCount++;
+
+                var text = isEmpty ? emptyText : opt.textContent.trim();
+                var label = document.createElement('label');
+                label.className = 'ms-option' + (isEmpty ? ' ms-option-empty' : '') +
+                                  (opt.disabled ? ' ms-option-disabled' : '');
+                label.dataset.label = text;
+                var box = document.createElement('input');
+                box.type = 'checkbox';
+                box.value = opt.value;
+                box.checked = opt.selected;
+                box.disabled = opt.disabled;
+                var span = document.createElement('span');
+                span.textContent = text;
+                label.appendChild(box);
+                label.appendChild(span);
+                optionsBox.appendChild(label);
+            }
+
+            Array.prototype.forEach.call(nativeSelect.children, function (node) {
+                if (node.tagName === 'OPTGROUP') {
+                    var gl = document.createElement('div');
+                    gl.className = 'ms-group-label';
+                    gl.textContent = node.label;
+                    optionsBox.appendChild(gl);
+                    Array.prototype.forEach.call(node.children, addOption);
+                } else if (node.tagName === 'OPTION') {
+                    addOption(node);
+                }
+            });
+
+            if (realCount === 0) {
+                optionsBox.innerHTML = '';
+                var empty = document.createElement('div');
+                empty.className = 'ms-empty';
+                empty.textContent = wrapper.dataset.emptyText || 'No options';
+                optionsBox.appendChild(empty);
+            }
+
+            if (isAuto && searchBox) {
+                var force = nativeSelect.dataset.search;
+                var show = force === 'true' || (force !== 'false' && realCount > SEARCH_MIN_OPTIONS);
+                searchBox.style.display = show ? '' : 'none';
+            }
+            if (searchInput) searchInput.value = '';
+            updateState();
+        }
+
+        wrapper.msRebuild = rebuild;
+        wrapper.msSyncFromNative = syncFromNative;
+
+        // Keyboard / browser changes made directly on the native select
+        nativeSelect.addEventListener('change', function () {
+            if (!nativeSelect.__msDispatching) syncFromNative();
+        });
+        // Browser "required" validation failed → highlight
+        nativeSelect.addEventListener('invalid', function () {
+            wrapper.classList.add('ms-error');
+        });
+
+        if (isAuto) {
+            // Page scripts replacing <option>s (.html / .append / .empty) → rebuild
+            new MutationObserver(function () { rebuild(); })
+                .observe(nativeSelect, { childList: true, subtree: true });
+            rebuild();
+        } else {
+            // init from server-rendered checked state
+            syncNative();
+            updateState();
+        }
+    }
+
+    // ==================================================================
+    // CONVERT A PLAIN <select> INTO THE COMMON DESIGN
+    // ==================================================================
+    function shouldEnhance(select) {
+        if (select.classList.contains('ms-native')) return false;
+        if (select.hasAttribute('data-plain')) return false;
+        if (select.closest('.ms-wrapper')) return false;
+        if (select.hidden || select.style.display === 'none' || select.classList.contains('d-none')) return false;
+        if (select.size > 1 && !select.multiple) return false;   // list boxes stay as they are
+        return true;
+    }
+
+    function enhanceSelect(select) {
+        if (!shouldEnhance(select)) return;
+
+        var multi = select.multiple;
+        var emptyOpt = Array.prototype.filter.call(select.options, function (o) { return o.value === ''; })[0];
+        var placeholder = select.dataset.placeholder ||
+                          (emptyOpt && cleanText(emptyOpt.textContent)) ||
+                          (multi ? 'Select...' : 'Select...');
+
+        var wrapper = document.createElement('div');
+        wrapper.className = 'ms-wrapper';
+        if (select.classList.contains('input-sm') || select.classList.contains('form-control-sm')) wrapper.classList.add('ms-sm');
+        if (select.classList.contains('input-error') || select.classList.contains('is-invalid')) wrapper.classList.add('ms-error');
+        wrapper.dataset.mode = multi ? 'multi' : 'single';
+        wrapper.dataset.placeholder = placeholder;
+        wrapper.dataset.auto = '';
+        if (select.required) wrapper.dataset.required = '';
+        if (select.dataset.emptyText) wrapper.dataset.emptyText = select.dataset.emptyText;
+
+        wrapper.innerHTML =
+            '<div class="ms-trigger" tabindex="0">' +
+                '<span class="ms-trigger-text placeholder"></span>' +
+                '<i class="fa fa-chevron-down ms-caret"></i>' +
+            '</div>' +
+            '<div class="ms-panel">' +
+                '<div class="ms-search"><input type="text" class="ms-search-input" placeholder="Search..."></div>' +
+                (multi ? '<div class="ms-actions"><a class="ms-select-all">Select all</a><a class="ms-clear">Clear</a></div>' : '') +
+                '<div class="ms-options"></div>' +
+            '</div>';
+
+        select.classList.add('ms-native');
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.insertBefore(select, wrapper.firstChild);
+        initMultiSelect(wrapper);
+    }
+
+    function scan(root) {
+        if (!root || root.nodeType !== 1) return;
+        // 1) wrappers not wired yet (hand-written markup, or cloned rows)
+        var wrappers = root.matches('.ms-wrapper') ? [root] : [];
+        Array.prototype.push.apply(wrappers, root.querySelectorAll('.ms-wrapper'));
+        wrappers.forEach(function (w) {
+            // auto wrappers rebuild from their native select on init, which also
+            // repairs clones whose checkbox values were wiped by page scripts
+            if (!initialised.has(w) && w.querySelector('.ms-native') && w.querySelector('.ms-options')) {
+                initMultiSelect(w);
+            }
+        });
+        // 2) plain selects
+        var selects = root.matches('select') ? [root] : [];
+        Array.prototype.push.apply(selects, root.querySelectorAll('select'));
+        selects.forEach(enhanceSelect);
+    }
+
+    scan(document.body);
+
+    // Rows / blocks added later by page scripts
+    new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+            Array.prototype.forEach.call(m.addedNodes, scan);
+        });
+    }).observe(document.body, { childList: true, subtree: true });
+
+    // ==================================================================
+    // KEEP THE DROPDOWN IN SYNC WHEN PAGE SCRIPTS SET VALUES IN CODE
+    // (e.g. $(select).val("5"), select.selectedIndex = 0, option.selected = true)
+    // ==================================================================
+    var pending = new Set();
+    var scheduled = false;
+    function scheduleSync(select) {
+        if (!select || select.__msSyncing || !select.closest) return;
+        var w = select.closest('.ms-wrapper');
+        if (!w || !w.msSyncFromNative) return;
+        pending.add(w);
+        if (!scheduled) {
+            scheduled = true;
+            queueMicrotask(function () {
+                scheduled = false;
+                var list = Array.from(pending);
+                pending.clear();
+                list.forEach(function (wr) { wr.msSyncFromNative(); });
+            });
+        }
+    }
+    function patchSetter(proto, prop, selectOf) {
+        var d = Object.getOwnPropertyDescriptor(proto, prop);
+        if (!d || !d.set || !d.configurable) return;
+        Object.defineProperty(proto, prop, {
+            configurable: true,
+            enumerable: d.enumerable,
+            get: d.get,
+            set: function (v) {
+                d.set.call(this, v);
+                scheduleSync(selectOf(this));
+            }
+        });
+    }
+    patchSetter(HTMLSelectElement.prototype, 'value', function (s) { return s; });
+    patchSetter(HTMLSelectElement.prototype, 'selectedIndex', function (s) { return s; });
+    patchSetter(HTMLSelectElement.prototype, 'disabled', function (s) { return s; });
+    patchSetter(HTMLOptionElement.prototype, 'selected', function (o) { return o.closest && o.closest('select'); });
+
+    // Public helper: msRebuild(selectElement) after changing its <option>s.
+    window.msRebuild = function (select) {
+        var wrapper = select && select.closest('.ms-wrapper');
+        if (wrapper && wrapper.msRebuild) wrapper.msRebuild();
+    };
+
+    // ==================================================================
+    // CLOSE ON OUTSIDE CLICK / ESCAPE / PAGE SCROLL / RESIZE
+    // ==================================================================
+    function closeAll() {
+        document.querySelectorAll('.ms-wrapper.open').forEach(function (w) {
+            w.classList.remove('open');
+        });
+    }
+    document.addEventListener('click', function (e) {
+        document.querySelectorAll('.ms-wrapper.open').forEach(function (w) {
+            if (!w.contains(e.target)) w.classList.remove('open');
+        });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAll();
+    });
+    window.addEventListener('scroll', function (e) {
+        // ignore scrolling inside an open option list
+        if (e.target && e.target.closest && e.target.closest('.ms-panel')) return;
+        closeAll();
+    }, true);
+    window.addEventListener('resize', closeAll);
+
+})();
+</script>

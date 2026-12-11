@@ -1,0 +1,2 @@
+{% comment %}Process status from the Status master: a neutral pill with a dot in the status colour.
+  {% include "components/status_badge.html" with status=process.current_status %}{% endcomment %}{% if status %}<span class="badge bg-white text-slate-700 ring-slate-200"><span class="size-2 shrink-0 rounded-full" style="background-color: {{ status.color_code|default:'#94a3b8' }};"></span>{{ status.name }}</span>{% else %}<span class="text-slate-400">—</span>{% endif %}

@@ -3,204 +3,116 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Suntech | Login</title>
-
-    <!-- GLOBAL STYLES -->
-    <link href="{% static 'assets/vendors/bootstrap/dist/css/bootstrap.min.css' %}" rel="stylesheet" />
-    <link href="{% static 'assets/vendors/font-awesome/css/font-awesome.min.css' %}" rel="stylesheet" />
-
-    <style>
-      /* Body & Background */
-      body {
-        height: 100vh;
-        margin: 0;
-        font-family: 'Poppins', sans-serif;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        background: linear-gradient(135deg, #3498DB, #2a5efa);
-      }
-
-      /* Login Card */
-      .login-card {
-        background: #fff;
-        padding: 50px 35px;
-        border-radius: 20px;
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
-        width: 100%;
-        max-width: 400px;
-        text-align: center;
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-      }
-
-      .login-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
-      }
-
-      /* Brand & Title */
-      .brand {
-        font-size: 2.2rem;
-        font-weight: 700;
-        color: #2a5efa;
-        margin-bottom: 25px;
-        letter-spacing: 2px;
-      }
-
-      .login-title {
-        font-size: 1.5rem;
-        margin-bottom: 30px;
-        color: #333;
-      }
-
-      /* Input Fields */
-      .form-group {
-        position: relative;
-        margin-bottom: 25px;
-      }
-
-      .form-control {
-        width: 100%;
-        padding: 15px 45px;
-        border-radius: 12px;
-        border: 1px solid #ddd;
-        font-size: 1rem;
-        transition: all 0.3s ease;
-      }
-
-      .form-control:focus {
-        border-color: #2a5efa;
-        box-shadow: 0 0 8px rgba(37, 117, 252, 0.3);
-        outline: none;
-      }
-
-      .input-icon {
-        position: absolute;
-        left: 15px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #2575fc;
-        font-size: 1.1rem;
-      }
-
-      /* Button */
-      .btn-info {
-        background: #2a5efa;
-        border: none;
-        width: 100%;
-        padding: 14px;
-        font-size: 1rem;
-        border-radius: 12px;
-        transition: all 0.3s ease;
-      }
-
-      .btn-info:hover {
-        background: #2a5efa;
-      }
-
-      /* Error & Alert Styling */
-      .help-block {
-        font-size: 0.875rem;
-        margin-top: 5px;
-      }
-
-      .alert {
-        font-size: 0.9rem;
-        margin-bottom: 15px;
-        border-radius: 10px;
-      }
-
-      /* Responsive adjustments */
-      @media (max-width: 500px) {
-        .login-card {
-          padding: 35px 20px;
-        }
-      }
-    </style>
+    <title>Sign in · Suntech ERP</title>
+    {% include 'partials/header_links.html' %}
   </head>
 
-  <body>
-    <div class="login-card">
-      <div class="brand">
-        <img src="{% static 'assets\img\logo.png' %}" alt="logo" style="width: 180px !important;">
+  <body class="bg-white">
+    <div class="grid min-h-screen lg:grid-cols-2">
+      <!-- Brand panel -->
+      <div class="relative hidden overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div class="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-32 -left-16 size-[28rem] rounded-full bg-indigo-400/20 blur-3xl"></div>
+
+        <div class="relative">
+          <span class="inline-flex rounded-2xl bg-white px-4 py-3 shadow-lg shadow-blue-950/20">
+            <img src="{% static 'assets/img/logo.png' %}" alt="Suntech Engineering Corporation" class="h-14 w-auto" />
+          </span>
+        </div>
+
+        <div class="relative max-w-md">
+          <h1 class="text-4xl font-semibold leading-tight tracking-tight text-white">Orders, production and materials — in one place.</h1>
+          <p class="mt-4 text-base leading-7 text-blue-100">Track purchase orders, production processes, BOMs and indents across every department.</p>
+          <div class="mt-8 grid grid-cols-3 gap-3 text-sm">
+            <div class="rounded-xl bg-white/10 p-3 text-blue-50 ring-1 ring-white/15"><i class="fa fa-file-text-o mb-2 block text-lg text-white"></i>Purchase Orders</div>
+            <div class="rounded-xl bg-white/10 p-3 text-blue-50 ring-1 ring-white/15"><i class="fa fa-clipboard mb-2 block text-lg text-white"></i>Bill of Materials</div>
+            <div class="rounded-xl bg-white/10 p-3 text-blue-50 ring-1 ring-white/15"><i class="fa fa-pencil-square-o mb-2 block text-lg text-white"></i>Indents</div>
+          </div>
+        </div>
+
+        <p class="relative text-xs text-blue-200">&copy; 2026 SUNTECH. All rights reserved.</p>
       </div>
 
-      <form method="post" id="login-form">
-        {% csrf_token %}
-        <!-- Username Field -->
-        <div class="form-group">
-          <div class="input-group-icon">
-            <div class="input-icon"><i class="fa fa-user"></i></div>
-            {{ form.username }}
+      <!-- Form -->
+      <div class="flex items-center justify-center bg-slate-50 px-6 py-12 lg:bg-white">
+        <div class="w-full max-w-sm">
+          <div class="mb-8 text-center lg:text-left">
+            <img src="{% static 'assets/img/logo.png' %}" alt="Suntech Engineering Corporation" class="mx-auto mb-8 h-16 w-auto lg:hidden" />
+            <h2 class="text-2xl font-semibold tracking-tight text-slate-900">Welcome back</h2>
+            <p class="mt-1.5 text-sm text-slate-500">Sign in to your account to continue.</p>
           </div>
-          {% if form.username.errors %}
-            <div class="help-block text-danger">
-              {% for error in form.username.errors %}
-                {{ error }}
-              {% endfor %}
+
+          <form method="post" id="login-form" class="space-y-5" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-error">
+                <i class="fa fa-exclamation-circle mt-0.5"></i>
+                <div>{% for error in form.non_field_errors %}{{ error }}{% endfor %}</div>
+              </div>
+            {% endif %}
+
+            <div>
+              <label class="label" for="{{ form.username.id_for_label }}">Username</label>
+              <div class="relative">
+                <i class="fa fa-user pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                {{ form.username }}
+              </div>
+              <p class="field-error {% if not form.username.errors %}hidden{% endif %}" data-error-for="username">
+                {% for error in form.username.errors %}{{ error }}{% endfor %}
+              </p>
             </div>
-          {% endif %}
-        </div>
 
-        <!-- Password Field -->
-        <div class="form-group">
-          <div class="input-group-icon">
-            <div class="input-icon"><i class="fa fa-lock"></i></div>
-            {{ form.password }}
-          </div>
-          {% if form.password.errors %}
-            <div class="help-block text-danger">
-              {% for error in form.password.errors %}
-                {{ error }}
-              {% endfor %}
+            <div>
+              <label class="label" for="{{ form.password.id_for_label }}">Password</label>
+              <div class="relative">
+                <i class="fa fa-lock pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                {{ form.password }}
+                <button type="button" id="toggle-password" class="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-slate-600" aria-label="Show password">
+                  <i class="fa fa-eye"></i>
+                </button>
+              </div>
+              <p class="field-error {% if not form.password.errors %}hidden{% endif %}" data-error-for="password">
+                {% for error in form.password.errors %}{{ error }}{% endfor %}
+              </p>
             </div>
-          {% endif %}
-        </div>
 
-        {% if form.non_field_errors %}
-          <div class="alert alert-danger">
-            {% for error in form.non_field_errors %}
-              {{ error }}
-            {% endfor %}
-          </div>
-        {% endif %}
-
-        <!-- Submit Button -->
-        <div class="form-group">
-          <button class="btn btn-info" type="submit">Login</button>
+            <button class="btn btn-primary w-full py-2.5" type="submit">Sign in</button>
+          </form>
         </div>
-      </form>
+      </div>
     </div>
 
-    <!-- SCRIPTS -->
-    <script src="{% static 'assets/vendors/jquery/dist/jquery.min.js' %}"></script>
-    <script src="{% static 'assets/vendors/bootstrap/dist/js/bootstrap.min.js' %}"></script>
-    <script src="{% static 'assets/vendors/jquery-validation/dist/jquery.validate.min.js' %}"></script>
-
     <script>
-      $(function () {
-        $('#login-form').validate({
-          errorClass: 'help-block text-danger',
-          rules: {
-            username: { required: true },
-            password: { required: true }
-          },
-          highlight: function (e) {
-            $(e).closest('.form-group').addClass('has-error')
-          },
-          unhighlight: function (e) {
-            $(e).closest('.form-group').removeClass('has-error')
-          },
-          errorPlacement: function (error, element) {
-            error.insertAfter(element.closest('.input-group-icon'))
-          }
+      (function () {
+        var form = document.getElementById("login-form");
+        var pwd = form.querySelector('[name="password"]');
+
+        document.getElementById("toggle-password").addEventListener("click", function () {
+          var show = pwd.type === "password";
+          pwd.type = show ? "text" : "password";
+          this.innerHTML = '<i class="fa fa-eye' + (show ? "-slash" : "") + '"></i>';
         });
-      });
 
-
-
+        form.addEventListener("submit", function (e) {
+          var ok = true;
+          ["username", "password"].forEach(function (name) {
+            var input = form.querySelector('[name="' + name + '"]');
+            var msg = form.querySelector('[data-error-for="' + name + '"]');
+            var empty = !input.value.trim();
+            input.classList.toggle("input-error", empty);
+            if (empty) {
+              msg.textContent = "This field is required.";
+              msg.classList.remove("hidden");
+              ok = false;
+            } else {
+              msg.classList.add("hidden");
+            }
+          });
+          if (!ok) e.preventDefault();
+        });
+      })();
     </script>
   </body>
 </html>

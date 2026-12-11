@@ -1,121 +1,59 @@
 {% extends 'base/base.html' %}
-{% load widget_tweaks %}
 
 {% block title %}{{ title }} - Suntech ERP{% endblock %}
+{% block breadcrumb %}Masters <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'master:department_process_list' %}" class="hover:text-slate-700">Department Processes</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">{% if form.instance.pk %}Edit{% else %}Create{% endif %}</span>{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">{{ title }}</h4>
-                </div>
-
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-
-                        <div class="row">
-                            <!-- Department -->
-                            <div class="col-md-4 mb-3">
-                                <label class="form-label">
-                                    Department <span class="text-danger">*</span>
-                                </label>
-                                {{ form.department|add_class:"form-control" }}
-                                {% if form.department.errors %}
-                                    <div class="text-danger small">
-                                        {{ form.department.errors }}
-                                    </div>
-                                {% endif %}
-                            </div>
-
-                            <!-- Sequence -->
-                            <div class="col-md-2 mb-3">
-                                <label class="form-label">
-                                    Sequence
-                                </label>
-                                {{ form.sequence|add_class:"form-control"}}
-                                {% if form.sequence.errors %}
-                                    <div class="text-danger small">
-                                        {{ form.sequence.errors }}
-                                    </div>
-                                {% endif %}
-                            </div>
-
-                            <!-- Process Name -->
-                            <div class="col-md-4 mb-3">
-                                <label class="form-label">
-                                    Process Name <span class="text-danger">*</span>
-                                </label>
-                                {{ form.name|add_class:"form-control" }}
-                                {% if form.name.errors %}
-                                    <div class="text-danger small">
-                                        {{ form.name.errors }}
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-md-2 ml-4">
-                                <label class="form-label">&nbsp;</label>
-                                <div class="form-check">
-                                    {{ form.is_active|add_class:"form-check-input" }}
-                                    <label class="form-check-label"
-                                           for="{{ form.is_active.id_for_label }}">
-                                        Active
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">&nbsp;</label>
-                                <div class="form-check">
-                                    {{ form.has_item_tracking|add_class:"form-check-input" }}
-                                    <label class="form-check-label"
-                                           for="{{ form.has_item_tracking.id_for_label }}">
-                                        Item Tracking
-                                        <small class="text-muted d-block">
-                                            Allow per-item status update
-                                        </small>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="col-md-5">
-                                <label class="form-label">&nbsp;</label>
-                                <div class="form-check">
-                                    {{ form.excludes_from_completion|add_class:"form-check-input" }}
-                                    <label class="form-check-label"
-                                           for="{{ form.excludes_from_completion.id_for_label }}">
-                                        Exclude from PO Completion
-                                        <small class="text-muted d-block">
-                                            This process won't affect PO status
-                                        </small>
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Actions -->
-                        <div class="d-flex justify-content-end mt-4">
-                            <div>
-                                <button type="submit" class="btn btn-primary">
-                                    Save Process
-                                </button>
-                            </div>
-                            &nbsp;&nbsp;&nbsp;
-                            <div>
-                                <a href="{% url 'master:department_process_list' %}"
-                               class="btn btn-secondary">
-                                    Cancel
-                                </a>
-                            </div>
-                            
-                        </div>
-                    </form>
-                </div>
-
-            </div>
-        </div>
-    </div>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-subtitle">{% if form.instance.pk %}Update {{ form.instance.name }}. The department can’t be changed after creation.{% else %}Add a step to the PO process flow.{% endif %}</p>
+  </div>
 </div>
+
+<form method="post" novalidate class="mx-auto max-w-4xl"
+      {% if form.instance.pk %}
+        data-confirm="edit" data-confirm-title="Update {{ form.instance.name }}?" data-confirm-text="The process settings will be saved."
+      {% else %}
+        data-confirm="save" data-confirm-title="Create this process?" data-confirm-text="The new process will be added to the process flow."
+      {% endif %}>
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-5"><i class="fa fa-exclamation-circle mt-0.5"></i><div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Process details</h2>
+        <p class="card-subtitle">Use “Arrange Order” on the list page to change the sequence.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-6">
+      {% include "components/form_field.html" with field=form.department wrap="md:col-span-2" %}
+      {% include "components/form_field.html" with field=form.name label="Process Name" wrap="md:col-span-3" %}
+      {% include "components/form_field.html" with field=form.sequence wrap="md:col-span-1" help="-" %}
+    </div>
+  </div>
+
+  <div class="card mt-6">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Behaviour</h2>
+        <p class="card-subtitle">How this process takes part in PO tracking.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-3 md:grid-cols-3">
+      {% include "components/form_check.html" with field=form.is_active label="Active" help="Inactive processes are hidden from new updates." %}
+      {% include "components/form_check.html" with field=form.has_item_tracking label="Item tracking" help="Allow a status update per PO item." %}
+      {% include "components/form_check.html" with field=form.excludes_from_completion label="Exclude from PO completion" help="This process won’t affect the PO status." %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'master:department_process_list' %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> {% if form.instance.pk %}Update Process{% else %}Save Process{% endif %}</button>
+  </div>
+</form>
 {% endblock %}

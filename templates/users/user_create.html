@@ -1,68 +1,55 @@
 {% extends 'base/base.html' %}
-{% load widget_tweaks %}
 
 {% block title %}Create User - Suntech ERP{% endblock %}
+{% block breadcrumb %}Users <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'users:user_list' %}" class="hover:text-slate-700">Manage</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Create</span>{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-9">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">Create User</h4>
-                </div>
-
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-
-                        <div class="row">
-                            <!-- USERNAME -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Username <span class="text-danger">*</span></label>
-                                {{ form.username|add_class:"form-control" }}
-                            </div>
-
-                            <!-- EMAIL -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Email</label>
-                                {{ form.email|add_class:"form-control" }}
-                            </div>
-
-                            <!-- FIRST NAME -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">First Name</label>
-                                {{ form.first_name|add_class:"form-control" }}
-                            </div>
-
-                            <!-- LAST NAME -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Last Name</label>
-                                {{ form.last_name|add_class:"form-control" }}
-                            </div>
-
-                            <!-- PASSWORD -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Password <span class="text-danger">*</span></label>
-                                {{ form.password|add_class:"form-control" }}
-                            </div>
-
-                            <!-- DEPARTMENT -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Department <span class="text-danger">*</span></label>
-                                {{ form.department|add_class:"form-control" }}
-                            </div>
-                        </div>
-
-                        <div class="d-flex ">
-                            <button type="submit" class="btn btn-primary mr-2">Create User</button>
-                            <a href="{% url 'users:user_list' %}" class="btn btn-secondary">Cancel</a>
-                        </div>
-
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Create User</h1>
+    <p class="page-subtitle">The department decides which modules the user can open.</p>
+  </div>
 </div>
+
+<form method="post" novalidate class="mx-auto max-w-4xl"
+      data-confirm="save" data-confirm-title="Create this user?" data-confirm-text="The user will be able to sign in with this username and password.">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-5"><i class="fa fa-exclamation-circle mt-0.5"></i><div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Account</h2>
+        <p class="card-subtitle">Sign-in details and access.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-2">
+      {% include "components/form_field.html" with field=form.username help="-" %}
+      {% include "components/form_field.html" with field=form.department %}
+      {% include "components/form_field.html" with field=form.password %}
+    </div>
+  </div>
+
+  <div class="card mt-6">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Profile</h2>
+        <p class="card-subtitle">Shown in the sidebar and on records the user creates.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-2">
+      {% include "components/form_field.html" with field=form.first_name %}
+      {% include "components/form_field.html" with field=form.last_name %}
+      {% include "components/form_field.html" with field=form.email wrap="md:col-span-2" %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'users:user_list' %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> Create User</button>
+  </div>
+</form>
 {% endblock %}

@@ -1,63 +1,74 @@
 {% extends 'base/base.html' %}
-{% load static %}
 
 {% block title %}User Management - Suntech ERP{% endblock %}
+{% block breadcrumb %}Users <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Manage</span>{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>User Management</h2>
-    <a href="{% url 'users:user_create' %}" class="btn btn-primary">
-        <i class="fa fa-plus"></i> Create User
-    </a>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">User Management</h1>
+    <p class="page-subtitle">{{ users|length }} user{{ users|length|pluralize }} · department controls which modules each person sees</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'users:user_create' %}" class="btn btn-primary"><i class="fa fa-user-plus"></i> Create User</a>
+  </div>
 </div>
 
-{% if messages %}
-    {% for message in messages %}
-    <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    {% endfor %}
-{% endif %}
-
-<table class="table table-hover table-bordered">
-    <thead class="table-primary">
+<div class="card">
+  <div class="table-wrap">
+    <table class="table-ui table-hover">
+      <thead>
         <tr>
-            <th>Username</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Department</th>
-            <th>Status</th>
-            <th class="text-center">Actions</th>
+          <th>User</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Status</th>
+          <th class="w-24 text-right">Actions</th>
         </tr>
-    </thead>
-
-    <tbody>
+      </thead>
+      <tbody>
         {% for u in users %}
-        <tr class="{% if not u.is_active %}table-danger{% endif %}">
-            <td><strong>{{ u.username }}</strong></td>
-            <td>{{ u.first_name }} {{ u.last_name }}</td>
-            <td>{{ u.email }}</td>
-            <td>{{ u.department|default:"—" }}</td>
-            <td>
-                {% if u.is_active %}
-                    <span class="badge bg-success">Active</span>
-                {% else %}
-                    <span class="badge bg-danger">Inactive</span>
-                {% endif %}
-            </td>
-
-            <td class="text-center">
-                <a href="{% url 'users:user_edit' u.id %}" class="btn btn-sm btn-primary">
-                    <i class="fa fa-edit"></i>
-                </a>
-            </td>
+        <tr class="{% if not u.is_active %}bg-slate-50/70{% endif %}">
+          <td>
+            <div class="flex items-center gap-3">
+              <span class="avatar {% if not u.is_active %}from-slate-300 to-slate-400{% endif %}">{% if u.first_name %}{{ u.first_name|slice:":1" }}{{ u.last_name|slice:":1" }}{% else %}{{ u.username|slice:":2" }}{% endif %}</span>
+              <div class="min-w-0">
+                <p class="truncate font-medium text-slate-900">{% firstof u.get_full_name u.username %}</p>
+                <p class="truncate text-xs text-slate-500">@{{ u.username }}{% if u.is_superuser %} · <span class="text-violet-600">superuser</span>{% endif %}</p>
+              </div>
+            </div>
+          </td>
+          <td>{% if u.email %}<span class="text-slate-600">{{ u.email }}</span>{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+          <td>
+            {% with d=u.department %}
+              {% if d %}
+                <span class="badge {% if d == 'Admin' %}badge-purple{% elif d == 'Production' %}badge-blue{% elif d == 'Design' %}badge-cyan{% elif d == 'Marketing' %}badge-amber{% else %}badge-gray{% endif %}">{{ d }}</span>
+              {% else %}<span class="text-slate-400">—</span>{% endif %}
+            {% endwith %}
+          </td>
+          <td>
+            {% if u.is_active %}<span class="badge badge-dot badge-green">Active</span>{% else %}<span class="badge badge-dot badge-red">Inactive</span>{% endif %}
+          </td>
+          <td>
+            <div class="flex items-center justify-end gap-1">
+              <a href="{% url 'users:user_edit' u.id %}" class="btn btn-icon" title="Edit user" aria-label="Edit {{ u.username }}"><i class="fa fa-pencil"></i></a>
+              <a href="{% url 'users:user_reset_password' u.id %}" class="btn btn-icon" title="Reset password" aria-label="Reset password for {{ u.username }}"><i class="fa fa-key"></i></a>
+            </div>
+          </td>
         </tr>
         {% empty %}
         <tr>
-            <td colspan="5" class="text-center text-muted">No users found.</td>
+          <td colspan="5">
+            <div class="empty-state">
+              <div class="empty-state-icon"><i class="fa fa-users"></i></div>
+              <p class="empty-state-title">No users yet</p>
+              <a href="{% url 'users:user_create' %}" class="btn btn-primary mt-4"><i class="fa fa-user-plus"></i> Create User</a>
+            </div>
+          </td>
         </tr>
         {% endfor %}
-    </tbody>
-</table>
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

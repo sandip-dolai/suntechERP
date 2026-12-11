@@ -1,3 +1,5 @@
+import re
+
 from django.db import models, transaction
 from django.contrib.auth import get_user_model
 
@@ -64,8 +66,6 @@ class Indent(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.indent_number:
-            process_id = self.po_process.department_process_id
-
             indent_code = self.po_process.department_process.code.strip().upper()
             if not indent_code:
                 raise ValueError(
@@ -76,20 +76,17 @@ class Indent(models.Model):
             oa_number = self.purchase_order.oa_number
 
             with transaction.atomic():
-                last_indent = (
+                # Running counter per CODE (the part shown in the number), not
+                # per process: if a code is ever moved to another process in the
+                # master, numbers still never repeat.
+                numbers = (
                     Indent.objects.select_for_update()
-                    .filter(po_process__department_process_id=process_id)
-                    .order_by("-id")
-                    .first()
+                    .filter(indent_number__regex=rf"/{re.escape(indent_code)}/[0-9]+$")
+                    .values_list("indent_number", flat=True)
                 )
-
-                if last_indent and last_indent.indent_number:
-                    try:
-                        last_no = int(last_indent.indent_number.split("/")[-1])
-                    except (IndexError, ValueError):
-                        last_no = 0
-                else:
-                    last_no = 0
+                last_no = max(
+                    (int(n.rsplit("/", 1)[-1]) for n in numbers), default=0
+                )
 
                 self.indent_number = (
                     f"IND/{oa_number}/{indent_code}/{str(last_no + 1).zfill(4)}"

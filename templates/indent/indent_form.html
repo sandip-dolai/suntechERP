@@ -1,299 +1,156 @@
 {% extends "base/base.html" %}
-{% load static %}
 {% load indent_extras %}
+
+{% block title %}{% if mode == "edit" %}Edit {{ indent.indent_number }}{% else %}Create Indent{% endif %} - Suntech ERP{% endblock %}
+{% block breadcrumb %}Indent <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'indent:indent_list' %}" class="hover:text-slate-700">Indent List</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">{% if mode == "edit" %}Edit{% else %}Create{% endif %}</span>{% endblock %}
+
 {% block content %}
-<div class="container-fluid">
-
-    <!-- ================= PAGE HEADER ================= -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">
-            {% if mode == "edit" %}
-                Edit Indent — {{ indent.indent_number }}
-            {% else %}
-                Create Indent
-            {% endif %}
-        </h4>
-        <a href="{% url 'indent:indent_list' %}" class="btn btn-secondary btn-sm">
-            Back to List
-        </a>
-    </div>
-
-    <form method="post" novalidate id="indent-form">
-        {% csrf_token %}
-
-        <!-- ================= HEADER CARD ================= -->
-        <div class="card mb-3">
-            <div class="card-header"><strong>Indent Header</strong></div>
-            <div class="card-body">
-
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-                {% endif %}
-
-                <div class="row mb-3">
-                    <div class="col-md-4">
-                        <label class="form-label">Purchase Order <span class="text-danger">*</span></label>
-                        {{ form.purchase_order }}
-                        {{ form.purchase_order.errors }}
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Production Process <span class="text-danger">*</span></label>
-                        {{ form.po_process }}
-                        {{ form.po_process.errors }}
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Indent Date <span class="text-danger">*</span></label>
-                        {{ form.indent_date }}
-                        {{ form.indent_date.errors }}
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-12">
-                        <label class="form-label">Remarks</label>
-                        {{ form.remarks }}
-                        {{ form.remarks.errors }}
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- ================= INDENT ITEMS ================= -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <strong>Indent Items</strong>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="add-row">
-                    + Add Item
-                </button>
-            </div>
-
-            <div class="card-body p-0">
-                {{ formset.management_form }}
-
-                {% if formset.non_form_errors %}
-                    <div class="alert alert-danger m-3">{{ formset.non_form_errors }}</div>
-                {% endif %}
-
-                <div id="indent-items-container">
-                    {% for item_form in formset %}
-                    {% with forloop.counter0 as idx %}
-
-                    <div class="indent-item-block border-bottom"
-                         data-form-index="{{ idx }}"
-                         {% if item_form.instance.pk %}data-item-id="{{ item_form.instance.pk }}"{% endif %}>
-
-                        <!-- ── PO Item Row ── -->
-                        <div class="d-flex align-items-center px-3 py-2 bg-light">
-                            <span class="row-index me-2 text-muted fw-bold">{{ forloop.counter }}</span>
-
-                            <div class="flex-fill row g-2 mb-0">
-                                <div class="col-md-5">
-                                    <label class="form-label form-label-sm mb-0">PO Item <span class="text-danger">*</span></label>
-                                    {{ item_form.purchase_order_item }}
-                                    {{ item_form.purchase_order_item.errors }}
-                                </div>
-                                <div class="col-md-2">
-                                    <label class="form-label form-label-sm mb-0">Required Qty <span class="text-danger">*</span></label>
-                                    {{ item_form.required_quantity }}
-                                    {{ item_form.required_quantity.errors }}
-                                </div>
-                                <div class="col-md-2">
-                                    <label class="form-label form-label-sm mb-0">UOM</label>
-                                    {{ item_form.uom }}
-                                    {{ item_form.uom.errors }}
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label form-label-sm mb-0">Remarks</label>
-                                    {{ item_form.remarks }}
-                                    {{ item_form.remarks.errors }}
-                                </div>
-                            </div>
-
-                            <!-- Hidden formset fields -->
-                            {{ item_form.id }}
-                            {{ item_form.DELETE }}
-
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-danger remove-item-row ms-2"
-                                    title="Remove item">
-                                <i class="fa fa-trash"></i>
-                            </button>
-                        </div>
-
-                        <!-- ── Sub-Items Section ── -->
-                        <div class="sub-items-section px-3 pt-2 pb-3">
-
-                            <!-- BOM Select + Manual Add -->
-                            <div class="row g-2 mb-2 align-items-end">
-                                <div class="col-md-4">
-                                    <label class="form-label form-label-sm mb-0">
-                                        <i class="fa fa-sitemap text-primary"></i> Select BOM
-                                    </label>
-                                    <select class="form-control form-control-sm bom-select"
-                                            data-form-index="{{ idx }}">
-                                        <option value="">— Pick a BOM —</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-auto d-flex align-items-end">
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-secondary add-manual-sub"
-                                            data-form-index="{{ idx }}"
-                                            title="Add a blank manual sub-item">
-                                        <i class="fa fa-pencil"></i> Add Manual
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Sub-items table -->
-                            <table class="table table-bordered table-sm mb-0 sub-items-table"
-                                   data-form-index="{{ idx }}">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th style="width:30px;">#</th>
-                                        <th>Item <span class="text-danger">*</span></th>
-                                        <th style="width:110px;">Size</th>
-                                        <th style="width:100px;">Qty <span class="text-danger">*</span></th>
-                                        <th>Material <span class="text-danger">*</span></th>
-                                        <th>Remarks</th>
-                                        <th style="width:65px;">Source</th>
-                                        <th style="width:50px;"></th>
-                                    </tr>
-                                </thead>
-                                <tbody class="sub-items-body">
-
-                                    {% if mode == "edit" and existing_sub_items %}
-                                        {% with existing_sub_items|default_if_none:'' as sub_map %}
-                                        {% if item_form.instance.pk %}
-                                            {% for sub in existing_sub_items|dict_key:item_form.instance.pk %}
-                                            <tr class="sub-item-row">
-                                                <td class="sub-row-index text-muted">{{ forloop.counter }}</td>
-                                                <td>
-                                                    <input type="hidden"
-                                                           name="sub_bom_item_id-{{ idx }}-{{ forloop.counter0 }}"
-                                                           value="{{ sub.bom_item_id|default:'' }}"
-                                                           class="sub-bom-item-id-input">
-                                                    <input type="text"
-                                                           name="sub_item-{{ idx }}-{{ forloop.counter0 }}"
-                                                           value="{{ sub.item }}"
-                                                           class="form-control form-control-sm"
-                                                           required>
-                                                </td>
-                                                <td>
-                                                    <input type="text"
-                                                           name="sub_size-{{ idx }}-{{ forloop.counter0 }}"
-                                                           value="{{ sub.size }}"
-                                                           class="form-control form-control-sm">
-                                                </td>
-                                                <td>
-                                                    <input type="number"
-                                                           name="sub_quantity-{{ idx }}-{{ forloop.counter0 }}"
-                                                           value="{{ sub.quantity }}"
-                                                           class="form-control form-control-sm"
-                                                           step="0.01" min="0.01" required>
-                                                </td>
-                                                <td>
-                                                    <input type="text"
-                                                           name="sub_material-{{ idx }}-{{ forloop.counter0 }}"
-                                                           value="{{ sub.material }}"
-                                                           class="form-control form-control-sm"
-                                                           required>
-                                                </td>
-                                                <td>
-                                                    <input type="text"
-                                                           name="sub_remarks-{{ idx }}-{{ forloop.counter0 }}"
-                                                           value="{{ sub.remarks }}"
-                                                           class="form-control form-control-sm">
-                                                </td>
-                                                <td class="text-center">
-                                                    {% if sub.bom_item_id %}
-                                                        <span class="badge bg-primary" title="BOM linked">BOM</span>
-                                                    {% else %}
-                                                        <span class="badge bg-secondary">Manual</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td class="text-center">
-                                                    <button type="button"
-                                                            class="btn btn-sm btn-outline-danger remove-sub-row">
-                                                        <i class="fa fa-times"></i>
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        {% endif %}
-                                        {% endwith %}
-                                    {% endif %}
-
-                                    {% if not mode == "edit" or not item_form.instance.pk %}
-                                    <tr class="sub-empty-row">
-                                        <td colspan="8" class="text-center text-muted py-2">
-                                            Select BOM then PO Item to auto-load items, or add manually.
-                                        </td>
-                                    </tr>
-                                    {% endif %}
-
-                                </tbody>
-                            </table>
-
-                            <!-- Hidden count field — updated by JS before submit -->
-                            <input type="hidden"
-                                   name="sub_item_count-{{ idx }}"
-                                   class="sub-item-count"
-                                   value="0">
-
-                        </div>
-                        <!-- end sub-items-section -->
-
-                    </div>
-                    <!-- end indent-item-block -->
-                    {% endwith %}
-                    {% endfor %}
-
-                    {% if not formset.forms %}
-                    <div id="empty-items-msg" class="text-center text-muted py-4">
-                        Click "+ Add Item" to start adding indent items.
-                    </div>
-                    {% endif %}
-
-                </div>
-                <!-- end indent-items-container -->
-
-            </div>
-        </div>
-
-        <!-- ================= ACTIONS ================= -->
-        <div class="d-flex justify-content-end gap-2">
-            <a href="{% url 'indent:indent_list' %}" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-success">
-                {% if mode == "edit" %}Update Indent{% else %}Create Indent{% endif %}
-            </button>
-        </div>
-
-    </form>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if mode == "edit" %}Edit Indent · {{ indent.indent_number }}{% else %}Create Indent{% endif %}</h1>
+    <p class="page-subtitle">Pick the OA and production process, then add the PO items and the parts each one needs.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'indent:indent_list' %}" class="btn btn-secondary"><i class="fa fa-arrow-left"></i> Back to List</a>
+  </div>
 </div>
 
-<!-- ================= STYLES ================= -->
-<style>
-    input[type="checkbox"][name$="-DELETE"] { display: none; }
+<form method="post" novalidate id="indent-form"
+      {% if mode == "edit" %}
+        data-confirm="edit" data-confirm-title="Update indent {{ indent.indent_number }}?" data-confirm-text="The indent header, items and sub-items will be saved."
+      {% else %}
+        data-confirm="save" data-confirm-title="Create this indent?" data-confirm-text="The indent and all its items and sub-items will be saved."
+      {% endif %}>
+  {% csrf_token %}
 
-    .indent-item-block { background: #fff; }
-    .indent-item-block:hover { background: #fafafa; }
+  {% if form.non_field_errors or formset.non_form_errors %}
+    <div class="alert alert-error mb-5">
+      <i class="fa fa-exclamation-circle mt-0.5"></i>
+      <div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}{% for e in formset.non_form_errors %}<p>{{ e }}</p>{% endfor %}</div>
+    </div>
+  {% endif %}
 
-    .sub-items-section {
-        background: #f8f9fa;
-        border-top: 1px dashed #dee2e6;
-    }
+  <!-- ================= HEADER ================= -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Indent details</h2>
+        <p class="card-subtitle">Picking an OA number selects its purchase order and loads its processes, items and BOMs.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {% with selected_po=form.purchase_order.value|stringformat:"s" %}
+      <div class="required">
+        <label class="label">OA Number</label>
+        <div class="ms-wrapper{% if form.purchase_order.errors %} ms-error{% endif %}" data-mode="single" data-placeholder="Select OA Number" data-required>
+          <select name="purchase_order" id="id_purchase_order" class="ms-native">
+            <option value=""></option>
+            {% for po in form.fields.purchase_order.queryset %}
+            <option value="{{ po.id }}" data-po-number="{{ po.po_number }}" data-company="{{ po.company.name }}">{{ po.oa_number }}</option>
+            {% endfor %}
+          </select>
+          <div class="ms-trigger" tabindex="0">
+            <span class="ms-trigger-text placeholder">Select OA Number</span>
+            <i class="fa fa-chevron-down ms-caret"></i>
+          </div>
+          <div class="ms-panel">
+            <div class="ms-search"><input type="text" class="ms-search-input" placeholder="Search OA number..."></div>
+            <div class="ms-options">
+              {% for po in form.fields.purchase_order.queryset %}
+              <label class="ms-option" data-label="{{ po.oa_number }}">
+                <input type="checkbox" value="{{ po.id }}" {% if po.id|stringformat:"s" == selected_po %}checked{% endif %}>
+                <span>{{ po.oa_number }}</span>
+              </label>
+              {% empty %}
+              <div class="ms-empty">No OA numbers found</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        {% for e in form.purchase_order.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+      <div>
+        <label class="label" for="po-display">Purchase Order</label>
+        <input type="text" id="po-display" class="input" readonly placeholder="Auto-selected from OA"
+               value="{% for po in form.fields.purchase_order.queryset %}{% if po.id|stringformat:"s" == selected_po %}{{ po.po_number }} — {{ po.company.name }}{% endif %}{% endfor %}">
+      </div>
+      {% endwith %}
 
-    .sub-items-table thead th { font-size: 12px; }
-    .sub-items-table td input { font-size: 12px; }
+      <div class="required">
+        <label class="label">Production Process</label>
+        {% with selected_process=form.po_process.value|stringformat:"s" %}
+        <div class="ms-wrapper{% if form.po_process.errors %} ms-error{% endif %}" data-mode="single" data-placeholder="Select Process" data-required data-empty-text="Select an OA number first">
+          <select name="po_process" id="id_po_process" class="ms-native">
+            <option value=""></option>
+            {% for p in form.fields.po_process.queryset %}
+            <option value="{{ p.id }}">{{ p.department_process.name }}</option>
+            {% endfor %}
+          </select>
+          <div class="ms-trigger" tabindex="0">
+            <span class="ms-trigger-text placeholder">Select Process</span>
+            <i class="fa fa-chevron-down ms-caret"></i>
+          </div>
+          <div class="ms-panel">
+            <div class="ms-options">
+              {% for p in form.fields.po_process.queryset %}
+              <label class="ms-option" data-label="{{ p.department_process.name }}">
+                <input type="checkbox" value="{{ p.id }}" {% if p.id|stringformat:"s" == selected_process %}checked{% endif %}>
+                <span>{{ p.department_process.name }}</span>
+              </label>
+              {% empty %}
+              <div class="ms-empty">Select an OA number first</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        {% endwith %}
+        {% for e in form.po_process.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
 
-    .badge.bg-primary { font-size: 10px; }
-    .badge.bg-secondary { font-size: 10px; }
-</style>
+      {% include "components/form_field.html" with field=form.indent_date label="Indent Date" %}
+      {% include "components/form_field.html" with field=form.remarks wrap="sm:col-span-2 lg:col-span-4" %}
+    </div>
+  </div>
 
-<!-- ================= JS ================= -->
-<script src="{% static 'assets/vendors/jquery/dist/jquery.min.js' %}"></script>
+  <!-- ================= ITEMS ================= -->
+  <div class="card mt-6">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Indent items</h2>
+        <p class="card-subtitle">Each PO item lists the parts (sub-items) to issue for it.</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="add-row"><i class="fa fa-plus"></i> Add Item</button>
+    </div>
 
+    {{ formset.management_form }}
+
+    <div id="indent-items-container">
+      {% for item_form in formset %}
+        {% include "indent/_indent_item_block.html" with item_form=item_form idx=forloop.counter0 counter=forloop.counter %}
+      {% endfor %}
+
+      {% if not formset.forms %}
+      <div id="empty-items-msg" class="empty-state">
+        <div class="empty-state-icon"><i class="fa fa-list"></i></div>
+        <p class="empty-state-title">No items yet</p>
+        <p class="empty-state-text">Click “Add Item” to start adding indent items.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <template id="indent-item-template">
+    {% include "indent/_indent_item_block.html" with item_form=formset.empty_form idx="__prefix__" counter="" %}
+  </template>
+
+  <div class="form-actions">
+    <a href="{% url 'indent:indent_list' %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> {% if mode == "edit" %}Update Indent{% else %}Create Indent{% endif %}</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
 <script>
 $(document).ready(function () {
 
@@ -312,7 +169,7 @@ $(document).ready(function () {
     // UTILITIES
     // ====================================================================
     function updateItemIndexes() {
-        $(".indent-item-block:visible").each(function (i) {
+        $("#indent-items-container > .indent-item-block").not(".hidden").each(function (i) {
             $(this).find(".row-index").first().text(i + 1);
         });
     }
@@ -337,7 +194,7 @@ $(document).ready(function () {
     // ====================================================================
     // STAMP data-form-index on Django-rendered po-item-selects
     // ====================================================================
-    $(".indent-item-block").each(function () {
+    $("#indent-items-container > .indent-item-block").each(function () {
         let idx = $(this).data("form-index");
         $(this).find(".po-item-select").attr("data-form-index", idx);
     });
@@ -348,22 +205,29 @@ $(document).ready(function () {
     $("#id_purchase_order").on("change", function () {
         let poId = $(this).val();
 
+        // Show the PO auto-selected by the chosen OA number
+        let opt = $(this).find("option:selected");
+        $("#po-display").val(poId ? `${opt.attr("data-po-number")} — ${opt.attr("data-company")}` : "");
+
         poItemsCache  = [];
         bomsCache     = [];
         bomItemsCache = {};
 
-        $("#id_po_process").html('<option value="">---------</option>');
+        let processSelect = $("#id_po_process");
+        processSelect.html('<option value=""></option>');
+        msRebuild(processSelect[0]);
         $(".po-item-select").html('<option value="">---------</option>');
         $(".bom-select").html('<option value="">— Pick a BOM —</option>');
 
         if (!poId) return;
 
         $.get(URL_PROCESSES, { po_id: poId }, function (data) {
-            let opts = '<option value="">---------</option>';
+            processSelect.html('<option value=""></option>');
             $.each(data, function (_, p) {
-                opts += `<option value="${p.id}">${p.name}</option>`;
+                processSelect.append($("<option>").val(p.id).text(p.name));
             });
-            $("#id_po_process").html(opts);
+            processSelect.val("");
+            msRebuild(processSelect[0]);
         });
 
         $.get(URL_PO_ITEMS, { po_id: poId }, function (data) {
@@ -473,7 +337,7 @@ $(document).ready(function () {
 
     function pushBomItemsToTable(formIdx, items) {
         if (!items || items.length === 0) {
-            alert("No BOM items found for this PO item.");
+            uiToast("No BOM items found for this PO item.", "warning");
             return;
         }
 
@@ -490,7 +354,9 @@ $(document).ready(function () {
         });
 
         // Reset BOM select after loading
-        $(`.indent-item-block[data-form-index="${formIdx}"] .bom-select`).val("");
+        $(`.indent-item-block[data-form-index="${formIdx}"] .bom-select`).val("").each(function () {
+            msRebuild(this);
+        });
     }
 
     // ====================================================================
@@ -519,12 +385,12 @@ $(document).ready(function () {
         tbody.find(".sub-empty-row").remove();
 
         let badge = data.is_bom
-            ? `<span class="badge bg-primary" title="BOM linked">BOM</span>`
-            : `<span class="badge bg-secondary">Manual</span>`;
+            ? `<span class="badge badge-blue" title="BOM linked">BOM</span>`
+            : `<span class="badge badge-gray">Manual</span>`;
 
         let row = `
             <tr class="sub-item-row">
-                <td class="sub-row-index text-muted">${subIdx + 1}</td>
+                <td class="sub-row-index text-center text-slate-400">${subIdx + 1}</td>
                 <td>
                     <input type="hidden"
                            name="sub_bom_item_id-${formIdx}-${subIdx}"
@@ -533,7 +399,7 @@ $(document).ready(function () {
                     <input type="text"
                            name="sub_item-${formIdx}-${subIdx}"
                            value="${data.item}"
-                           class="form-control form-control-sm"
+                           class="input input-sm"
                            placeholder="Item name"
                            required>
                 </td>
@@ -541,14 +407,14 @@ $(document).ready(function () {
                     <input type="text"
                            name="sub_size-${formIdx}-${subIdx}"
                            value="${data.size}"
-                           class="form-control form-control-sm"
+                           class="input input-sm"
                            placeholder="e.g. 10mm">
                 </td>
                 <td>
                     <input type="number"
                            name="sub_quantity-${formIdx}-${subIdx}"
                            value="${data.quantity}"
-                           class="form-control form-control-sm"
+                           class="input input-sm"
                            step="0.01" min="0.01"
                            placeholder="0.00"
                            required>
@@ -557,7 +423,7 @@ $(document).ready(function () {
                     <input type="text"
                            name="sub_material-${formIdx}-${subIdx}"
                            value="${data.material}"
-                           class="form-control form-control-sm"
+                           class="input input-sm"
                            placeholder="Material"
                            required>
                 </td>
@@ -565,13 +431,13 @@ $(document).ready(function () {
                     <input type="text"
                            name="sub_remarks-${formIdx}-${subIdx}"
                            value="${data.remarks}"
-                           class="form-control form-control-sm"
+                           class="input input-sm"
                            placeholder="Optional">
                 </td>
-                <td class="text-center">${badge}</td>
+                <td>${badge}</td>
                 <td class="text-center">
                     <button type="button"
-                            class="btn btn-sm btn-outline-danger remove-sub-row">
+                            class="btn btn-icon danger remove-sub-row" title="Remove sub-item">
                         <i class="fa fa-times"></i>
                     </button>
                 </td>
@@ -593,7 +459,7 @@ $(document).ready(function () {
 
         if (tbody.find("tr.sub-item-row").length === 0) {
             tbody.append(`<tr class="sub-empty-row">
-                <td colspan="8" class="text-center text-muted py-2">
+                <td colspan="8" class="py-3 text-center text-[13px] text-slate-400">
                     Select BOM then PO Item to auto-load items, or add manually.
                 </td>
             </tr>`);
@@ -612,43 +478,9 @@ $(document).ready(function () {
 
         $("#empty-items-msg").remove();
 
-        let existingBlocks = $(".indent-item-block");
-        let newBlock;
-
-        if (existingBlocks.length > 0) {
-            newBlock = existingBlocks.last().clone(false);
-
-            newBlock.find("input, select, textarea").each(function () {
-                let name = $(this).attr("name");
-                let id   = $(this).attr("id");
-
-                if (name && name.endsWith("-id")) { $(this).remove(); return; }
-                if (name) $(this).attr("name", name.replace(/items-\d+/, `items-${newIdx}`));
-                if (id)   $(this).attr("id",   id.replace(/items-\d+/, `items-${newIdx}`));
-                $(this).val("");
-            });
-
-            newBlock.find('input[type="checkbox"]').prop("checked", false);
-
-            newBlock.find(".sub-items-body").html(`
-                <tr class="sub-empty-row">
-                    <td colspan="8" class="text-center text-muted py-2">
-                        Select BOM then PO Item to auto-load items, or add manually.
-                    </td>
-                </tr>`);
-
-            newBlock.find(".sub-item-count").val(0).attr("name", `sub_item_count-${newIdx}`);
-            newBlock.find(".bom-select").attr("data-form-index", newIdx);
-            newBlock.find(".add-manual-sub").attr("data-form-index", newIdx);
-            newBlock.find(".sub-items-table").attr("data-form-index", newIdx);
-            newBlock.find(".po-item-select").attr("data-form-index", newIdx);
-
-        } else {
-            newBlock = buildFreshItemBlock(newIdx);
-        }
+        let newBlock = buildFreshItemBlock(newIdx);
 
         newBlock.attr("data-form-index", newIdx).removeAttr("data-item-id");
-        newBlock.show();
 
         if (bomsCache.length > 0) {
             let opts = '<option value="">— Pick a BOM —</option>';
@@ -666,95 +498,11 @@ $(document).ready(function () {
     });
 
     function buildFreshItemBlock(idx) {
-        return $(`
-            <div class="indent-item-block border-bottom" data-form-index="${idx}">
-                <div class="d-flex align-items-center px-3 py-2 bg-light">
-                    <span class="row-index me-2 text-muted fw-bold"></span>
-                    <div class="flex-fill row g-2 mb-0">
-                        <div class="col-md-5">
-                            <label class="form-label form-label-sm mb-0">PO Item <span class="text-danger">*</span></label>
-                            <select name="items-${idx}-purchase_order_item"
-                                    id="id_items-${idx}-purchase_order_item"
-                                    class="form-control po-item-select"
-                                    data-form-index="${idx}"
-                                    required>
-                                <option value="">---------</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label form-label-sm mb-0">Required Qty <span class="text-danger">*</span></label>
-                            <input type="number" step="0.001" min="0.001"
-                                   name="items-${idx}-required_quantity"
-                                   id="id_items-${idx}-required_quantity"
-                                   class="form-control"
-                                   required>
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label form-label-sm mb-0">UOM</label>
-                            <input type="text"
-                                   name="items-${idx}-uom"
-                                   id="id_items-${idx}-uom"
-                                   class="form-control">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label form-label-sm mb-0">Remarks</label>
-                            <input type="text"
-                                   name="items-${idx}-remarks"
-                                   id="id_items-${idx}-remarks"
-                                   class="form-control">
-                        </div>
-                    </div>
-                    <button type="button"
-                            class="btn btn-sm btn-outline-danger remove-item-row ms-2">
-                        <i class="fa fa-trash"></i>
-                    </button>
-                </div>
-                <div class="sub-items-section px-3 pt-2 pb-3">
-                    <div class="row g-2 mb-2 align-items-end">
-                        <div class="col-md-4">
-                            <label class="form-label form-label-sm mb-0">
-                                <i class="fa fa-sitemap text-primary"></i> Select BOM
-                            </label>
-                            <select class="form-control form-control-sm bom-select"
-                                    data-form-index="${idx}">
-                                <option value="">— Pick a BOM —</option>
-                            </select>
-                        </div>
-                        <div class="col-md-auto d-flex align-items-end">
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-secondary add-manual-sub"
-                                    data-form-index="${idx}">
-                                <i class="fa fa-pencil"></i> Add Manual
-                            </button>
-                        </div>
-                    </div>
-                    <table class="table table-bordered table-sm mb-0 sub-items-table"
-                           data-form-index="${idx}">
-                        <thead class="table-light">
-                            <tr>
-                                <th style="width:30px;">#</th>
-                                <th>Item</th>
-                                <th style="width:110px;">Size</th>
-                                <th style="width:100px;">Qty</th>
-                                <th>Material</th>
-                                <th>Remarks</th>
-                                <th style="width:65px;">Source</th>
-                                <th style="width:50px;"></th>
-                            </tr>
-                        </thead>
-                        <tbody class="sub-items-body">
-                            <tr class="sub-empty-row">
-                                <td colspan="8" class="text-center text-muted py-2">
-                                    Select BOM then PO Item to auto-load items, or add manually.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <input type="hidden" name="sub_item_count-${idx}"
-                           class="sub-item-count" value="0">
-                </div>
-            </div>
-        `);
+        let html = document.getElementById("indent-item-template").innerHTML
+            .replace(/__prefix__/g, idx);
+        let block = $($.parseHTML(html.trim()));
+        block.find(".po-item-select").attr("data-form-index", idx);
+        return block;
     }
 
     // ====================================================================
@@ -767,7 +515,7 @@ $(document).ready(function () {
 
         if (idField.length && idField.val()) {
             deleteField.prop("checked", true);
-            block.hide();
+            block.addClass("hidden");
         } else {
             block.remove();
             let total = parseInt($("#id_" + prefix + "-TOTAL_FORMS").val());
@@ -781,7 +529,7 @@ $(document).ready(function () {
     // PRE-SUBMIT — update all sub_item_count hidden fields only
     // ====================================================================
     $("#indent-form").on("submit", function () {
-        $(".indent-item-block:visible").each(function () {
+        $("#indent-items-container > .indent-item-block").not(".hidden").each(function () {
             let count = $(this).find("tr.sub-item-row").length;
             $(this).find(".sub-item-count").val(count);
         });
@@ -815,5 +563,4 @@ $(document).ready(function () {
 
 });
 </script>
-
 {% endblock %}

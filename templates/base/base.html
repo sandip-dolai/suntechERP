@@ -4,147 +4,132 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>
-      {% block title %}
-        Suntech ERP
-      {% endblock %}
-    </title>
-
+    <title>{% block title %}Suntech ERP{% endblock %}</title>
+    <script>
+      // Restore the collapsed sidebar before paint (no flicker).
+      try { if (localStorage.getItem("ui.sidebarCollapsed") === "1") document.documentElement.classList.add("sidebar-collapsed"); } catch (e) {}
+    </script>
     {% include 'partials/header_links.html' %}
-
-    <style>
-      .cursor-pointer {
-        cursor: pointer;
-      }
-      .nav-2-level li.active > a {
-        background-color: #ccccccff;
-        color: #333;
-      }
-      * {
-        margin: 0;
-        padding: 0;
-      }
-    </style>
-
-    {% block extra_css %}
-
-    {% endblock %}
+    {% block extra_css %}{% endblock %}
   </head>
-  <body class="fixed-navbar">
-    <div class="page-wrapper">
-      {% include 'partials/header.html' %}
-      {% include 'partials/navbar.html' %}
-      <div class="content-wrapper mt-4">
-        <div class="page-content fade-in-up">
-          {% if messages %}
-            {% for message in messages %}
-              <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-            {% endfor %}
-          {% endif %}
+  <body>
+    {% include 'partials/navbar.html' %}
+    <div class="sidebar-backdrop" data-sidebar-close></div>
 
-          {% block content %}
-
-          {% endblock %}
+    <div class="app-main">
+      <header class="topbar">
+        <button type="button" class="btn btn-icon" data-sidebar-toggle aria-label="Toggle sidebar">
+          <i class="fa fa-bars text-base"></i>
+        </button>
+        <div class="flex min-w-0 flex-1 items-center truncate text-[13px] text-slate-500">
+          {% block breadcrumb %}{% endblock %}
         </div>
-        {% include 'partials/footer.html' %}
-      </div>
-    </div>
-    {% include 'partials/footer_links.html' %}
-    {% block extra_js %}
+        {% include 'partials/header.html' %}
+      </header>
 
-    {% endblock %}
+      <main class="mx-auto w-full max-w-[1680px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        {% block content %}{% endblock %}
+      </main>
+
+      {% include 'partials/footer.html' %}
+    </div>
+
+    {# Django messages → toasts (success/info/warning hide after 5s, errors stay until closed) #}
+    <div id="toast-stack" class="toast-stack" aria-live="polite">
+      {% for message in messages %}
+        {% if 'error' in message.tags or 'danger' in message.tags %}
+          <div class="toast toast-error" role="alert" data-tone="error">
+            <span class="toast-icon"><i class="fa fa-exclamation"></i></span>
+        {% elif 'warning' in message.tags %}
+          <div class="toast toast-warning" role="status" data-tone="warning">
+            <span class="toast-icon"><i class="fa fa-exclamation-triangle"></i></span>
+        {% elif 'success' in message.tags %}
+          <div class="toast toast-success" role="status" data-tone="success">
+            <span class="toast-icon"><i class="fa fa-check"></i></span>
+        {% else %}
+          <div class="toast toast-info" role="status" data-tone="info">
+            <span class="toast-icon"><i class="fa fa-info"></i></span>
+        {% endif %}
+            <div class="min-w-0 flex-1 pt-1 leading-5">{{ message }}</div>
+            <button type="button" class="btn btn-icon size-7" data-toast-close aria-label="Close"><i class="fa fa-times"></i></button>
+          </div>
+      {% endfor %}
+    </div>
+
+    {% include 'partials/footer_links.html' %}
+    {% block extra_js %}{% endblock %}
+    {# Common dropdown design: converts every <select> on the page #}
+    {% include "components/ms_select_assets.html" %}
     <script>
       function confirmLogout(event) {
-        event.preventDefault()
-        const confirmed = confirm('Are you sure you want to logout?')
-        if (confirmed) {
-          document.getElementById('logout-form').submit()
-        }
+        if (event) event.preventDefault();
+        uiConfirm({
+          tone: "warning",
+          title: "Log out?",
+          text: "You will need to sign in again to continue.",
+          confirmText: "Yes, log out",
+        }).then(function (ok) {
+          if (ok) document.getElementById("logout-form").submit();
+        });
       }
     </script>
-<script>
-(function () {
+    <script>
+      (function () {
+        function fetchNotifications() {
+          var badge = document.getElementById("notification-badge");
+          var list = document.getElementById("notification-list");
+          if (!badge || !list) return;
 
-  console.log("🔔 Notification system initialized");
+          fetch("/notifications/unread/", {
+            method: "GET",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          })
+            .then(function (response) {
+              if (!response.ok) throw new Error("HTTP " + response.status);
+              return response.json();
+            })
+            .then(function (data) {
+              if (data.count > 0) {
+                badge.classList.remove("hidden");
+                badge.textContent = data.count > 99 ? "99+" : data.count;
+              } else {
+                badge.classList.add("hidden");
+                badge.textContent = "";
+              }
 
-  function fetchNotifications() {
+              var esc = window.uiEscape;
+              var html = "";
+              if (data.notifications.length > 0) {
+                data.notifications.forEach(function (n) {
+                  html +=
+                    '<a href="' + esc(n.url) + '" class="flex gap-3 rounded-lg px-3 py-2.5 hover:bg-slate-50">' +
+                      '<span class="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500"></span>' +
+                      '<span class="min-w-0">' +
+                        '<span class="block text-[13px] font-medium leading-5 text-slate-800">' + esc(n.message) + "</span>" +
+                        '<span class="mt-0.5 block text-xs text-slate-400">' + esc(n.created) + "</span>" +
+                      "</span>" +
+                    "</a>";
+                });
+              } else {
+                html =
+                  '<div class="px-3 py-8 text-center">' +
+                    '<div class="mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"><i class="fa fa-bell-o"></i></div>' +
+                    '<p class="text-[13px] text-slate-500">You’re all caught up</p>' +
+                  "</div>";
+              }
+              list.innerHTML = html;
+            })
+            .catch(function (error) {
+              console.error("Notification fetch failed:", error);
+            });
+        }
 
-    const badge = document.getElementById("notification-badge");
-    const list  = document.getElementById("notification-list");
-
-    if (!badge || !list) {
-      console.warn("🔔 Notification DOM not found");
-      return;
-    }
-
-    fetch("/notifications/unread/", {
-      method: "GET",
-      credentials: "same-origin",
-      headers: {
-        "X-Requested-With": "XMLHttpRequest"
-      }
-    })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error("HTTP " + response.status);
-      }
-      return response.json();
-    })
-    .then(data => {
-
-      /* 🔴 BADGE */
-      if (data.count > 0) {
-        badge.style.display = "inline-block";
-        badge.textContent = data.count;
-      } else {
-        badge.style.display = "none";
-        badge.textContent = "";
-      }
-
-      /* 📜 DROPDOWN LIST */
-      let html = "";
-
-      if (data.notifications.length > 0) {
-        data.notifications.forEach(n => {
-          html += `
-            <li class="dropdown-item font-weight-bold">
-              <a href="${n.url}">
-                ${n.message}<br>
-                <small class="text-muted">${n.created}</small>
-              </a>
-            </li>
-          `;
+        document.addEventListener("DOMContentLoaded", function () {
+          fetchNotifications();
+          setInterval(fetchNotifications, 10000);
         });
-      } else {
-        html = `
-          <li class="dropdown-item text-muted">
-            No notifications
-          </li>
-        `;
-      }
-
-      html += `
-        <li class="dropdown-divider"></li>
-        <li class="text-center">
-          <a href="/notifications/">View all notifications</a>
-        </li>
-      `;
-
-      list.innerHTML = html;
-    })
-    .catch(error => {
-      console.error("🔔 Notification fetch failed:", error);
-    });
-  }
-
-  /* 🚀 START POLLING */
-  document.addEventListener("DOMContentLoaded", function () {
-    fetchNotifications();
-    setInterval(fetchNotifications, 10000);
-  });
-
-})();
-</script>
-
+      })();
+    </script>
   </body>
 </html>

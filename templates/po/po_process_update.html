@@ -2,328 +2,236 @@
 {% load widget_tweaks %}
 {% load po_extras %}
 
-{% block title %}Update Process{% endblock %}
+{% block title %}Update Process - {{ po.po_number }}{% endblock %}
+{% block breadcrumb %}Purchase Orders <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'po:po_process_list' po.id %}" class="hover:text-slate-700">{{ po.po_number }}</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Update</span>{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-10">
-
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">
-                        Update Process – {{ po.po_number }}
-                    </h5>
-                </div>
-
-                <div class="card-body">
-
-                    <!-- PROCESS INFO -->
-                    <p class="mb-4">
-                        <strong>Department:</strong>
-                        {{ po_process.department_process.department }}
-                        &nbsp;|&nbsp;
-                        <strong>Process:</strong>
-                        {{ po_process.department_process.name }}
-                        &nbsp;|&nbsp;
-                        <strong>Current Status:</strong>
-                        <span class="badge"
-                              style="background-color: {{ po_process.current_status.color_code }}; color:#fff;">
-                            {{ po_process.current_status.name }}
-                        </span>
-                    </p>
-
-                    <form method="post">
-                        {% csrf_token %}
-
-                        {% if has_item_tracking %}
-                        <!-- ===== ITEM TRACKING MODE ===== -->
-
-                            <div class="row mb-3">
-                                <!-- STATUS DROPDOWN -->
-                                <div class="col-md-5">
-                                    <label class="form-label fw-bold">
-                                        Status for This Update
-                                        <span class="text-danger">*</span>
-                                    </label>
-                                    <select name="item_status"
-                                            class="form-control"
-                                            required>
-                                        <option value="">— Select Status —</option>
-                                        {% for status in status_choices %}
-                                            <option value="{{ status.id }}">
-                                                {{ status.name }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                    <small class="text-muted">
-                                        Applied to all items where you enter a qty below.
-                                    </small>
-                                </div>
-
-                                <!-- REMARK -->
-                                <div class="col-md-6">
-                                    <label for="id_remark">
-                                        Remark <span class="text-danger">*</span>
-                                    </label>
-                                    <textarea name="remark"
-                                              id="id_remark"
-                                              class="form-control"
-                                              rows="2"
-                                              placeholder="Add remark (required)"
-                                              required>{{ form.remark.value|default:'' }}</textarea>
-                                    {% if form.remark.errors %}
-                                        <div class="text-danger small mt-1">
-                                            {{ form.remark.errors.0 }}
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-
-                            <!-- INFO NOTE -->
-                            <div class="alert alert-info py-2 px-3 mb-3" style="font-size:0.875rem;">
-                                <i class="fa fa-info-circle"></i>
-                                Enter qty completed for each item. Use a <strong>negative number</strong> to record returned parts.
-                                Leave blank to skip an item.
-                                Item will auto-mark <strong>Completed</strong> when cumulative qty equals total qty.
-                            </div>
-
-                            <!-- ITEMS TABLE -->
-                            <div class="table-responsive mb-3">
-                                <table class="table table-bordered table-sm">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th class="text-center" style="width:40px;">
-                                                <input type="checkbox" id="select-all-items" title="Select/Deselect All">
-                                            </th>
-                                            <th>Material Code</th>
-                                            <th>Material Description</th>
-                                            <th class="text-center">Total Qty</th>
-                                            <th class="text-center">Done So Far</th>
-                                            <th class="text-center">Remaining</th>
-                                            <th class="text-center" style="width:140px;">
-                                                Qty This Update
-                                            </th>
-                                            <th class="text-center">Current Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in po_items %}
-                                        {% with item_status=existing_statuses|get_item:item.id %}
-                                        <tr>
-                                            <td class="text-center">
-                                                <input type="checkbox" 
-                                                       class="item-checkbox" 
-                                                       name="update_item_{{ item.id }}" 
-                                                       value="1">
-                                            </td>
-                                            <td>{{ item.material_code|default:"—" }}</td>
-                                            <td>{{ item.material_description }}</td>
-
-                                            <!-- Total Qty -->
-                                            <td class="text-center">
-                                                {{ item.quantity_value|floatformat:3 }}
-                                                {{ item.uom }}
-                                            </td>
-
-                                            <!-- Done So Far -->
-                                            <td class="text-center">
-                                                {% if item_status and item_status.qty_completed %}
-                                                    <strong>{{ item_status.qty_completed|floatformat:3 }}</strong>
-                                                {% else %}
-                                                    <span class="text-muted">0</span>
-                                                {% endif %}
-                                            </td>
-
-                                            <!-- Remaining -->
-                                            <td class="text-center">
-                                                {% if item_status and item_status.qty_completed %}
-                                                    {% with remaining=item.quantity_value|subtract:item_status.qty_completed %}
-                                                        {% if remaining <= 0 %}
-                                                            <span class="text-success fw-bold">
-                                                                Done
-                                                            </span>
-                                                        {% else %}
-                                                            <span class="text-warning fw-bold">
-                                                                {{ remaining|floatformat:3 }}
-                                                            </span>
-                                                        {% endif %}
-                                                    {% endwith %}
-                                                {% else %}
-                                                    <span class="text-muted">
-                                                        {{ item.quantity_value|floatformat:3 }}
-                                                    </span>
-                                                {% endif %}
-                                            </td>
-
-                                            <!-- Qty This Update -->
-                                            <td class="text-center">
-                                                <input type="text"
-                                                       name="qty_completed_{{ item.id }}"
-                                                       class="form-control form-control-sm text-center qty-input"
-                                                       min="0"
-                                                       max="{{ item.quantity_value }}"
-                                                       placeholder="—"
-                                                       style="width:110px; margin:auto;">
-                                            </td>
-
-                                            <!-- Current Status -->
-                                            <td class="text-center">
-                                                {% if item_status %}
-                                                    <span class="badge"
-                                                          style="background-color: {{ item_status.status.color_code }}; color:#fff;">
-                                                        {{ item_status.status.name }}
-                                                    </span>
-                                                {% else %}
-                                                    <span class="badge bg-secondary">
-                                                        Not Set
-                                                    </span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                        {% endwith %}
-                                        {% empty %}
-                                        <tr>
-                                            <td colspan="8" class="text-center text-muted">
-                                                No items found for this PO.
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                        {% else %}
-                        <!-- ===== NORMAL MODE ===== -->
-
-                            <div class="mb-3">
-                                <label class="form-label">Current Status</label>
-                                {{ form.current_status|add_class:"form-select" }}
-                                {% if form.current_status.errors %}
-                                    <div class="text-danger small">
-                                        {{ form.current_status.errors }}
-                                    </div>
-                                {% endif %}
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Remark</label>
-                                {{ form.remark|add_class:"form-control" }}
-                            </div>
-
-                        {% endif %}
-
-                        <!-- ACTIONS -->
-                        <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-primary">
-                                Save Update
-                            </button>
-                            <a href="{% url 'po:po_process_list' po.id %}"
-                               class="btn btn-secondary">
-                                Cancel
-                            </a>
-                        </div>
-
-                    </form>
-                </div>
-            </div>
-        </div>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Update Process · {{ po.po_number }}</h1>
+    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+      <span class="badge badge-gray">{{ po_process.department_process.department }}</span>
+      <span class="font-medium text-slate-700">{{ po_process.department_process.name }}</span>
+      <span class="text-slate-300">·</span>
+      <span>Current:</span> {% include "components/status_badge.html" with status=po_process.current_status %}
     </div>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'po:po_process_history' po_process.id %}" class="btn btn-secondary"><i class="fa fa-history"></i> History</a>
+  </div>
 </div>
+
+<form method="post" id="process-update-form" class="{% if not has_item_tracking %}mx-auto max-w-3xl{% endif %}"
+      data-confirm="edit"
+      data-confirm-title="Save this process update?"
+      data-confirm-text="{% if has_item_tracking %}The status and quantities will be recorded for the selected items.{% else %}The new status and remark will be recorded in the history.{% endif %}">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-5"><i class="fa fa-exclamation-circle mt-0.5"></i><div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>
+  {% endif %}
+
+  {% if has_item_tracking %}
+  <!-- ===== ITEM TRACKING MODE ===== -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Update details</h2>
+        <p class="card-subtitle">The status is applied to every item you tick below.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div class="required">
+        <label class="label" for="id_item_status">Status for this update</label>
+        <select name="item_status" id="id_item_status" class="input" required>
+          <option value="">— Select Status —</option>
+          {% for status in status_choices %}
+            <option value="{{ status.id }}">{{ status.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="required">
+        <label class="label" for="id_remark">Remark</label>
+        <textarea name="remark" id="id_remark" class="input{% if form.remark.errors %} input-error{% endif %}" rows="2" placeholder="Add a remark (required)" required>{{ form.remark.value|default:'' }}</textarea>
+        {% for e in form.remark.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="alert alert-info mt-5">
+    <i class="fa fa-info-circle mt-0.5"></i>
+    <p>Tick an item and enter the qty completed in this update. Use a <span class="font-semibold">negative number</span> to record returned parts.
+       An item is marked <span class="font-semibold">Completed</span> automatically when its cumulative qty reaches the total.</p>
+  </div>
+
+  <div class="card mt-5">
+    <div class="card-header">
+      <div class="flex items-center gap-2">
+        <h2 class="card-title">Items</h2>
+        <span class="badge badge-blue" id="selected-count">0 selected</span>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table-ui table-hover min-w-[900px]" id="items-table">
+        <thead>
+          <tr>
+            <th class="w-12 text-center"><input type="checkbox" class="checkbox" id="select-all-items" title="Select / deselect all" aria-label="Select all items"></th>
+            <th>Code</th>
+            <th>Material Description</th>
+            <th class="text-right">Total Qty</th>
+            <th class="text-right">Done So Far</th>
+            <th class="text-right">Remaining</th>
+            <th class="w-40">Qty This Update</th>
+            <th>Current Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in po_items %}
+          {% with item_status=existing_statuses|get_item:item.id %}
+          <tr class="item-row" data-item-id="{{ item.id }}">
+            <td class="text-center">
+              <input type="checkbox" class="checkbox item-checkbox" name="update_item_{{ item.id }}" value="1" aria-label="Update {{ item.material_code|default:item.material_description }}">
+            </td>
+            <td class="text-xs text-slate-500">{{ item.material_code|default:"—" }}</td>
+            <td class="text-[13px]">{{ item.material_description }}</td>
+            <td class="whitespace-nowrap text-right tabular-nums">{{ item.quantity_value|floatformat:3 }} <span class="text-xs text-slate-400">{{ item.uom }}</span></td>
+            <td class="text-right tabular-nums">
+              {% if item_status and item_status.qty_completed %}<span class="font-semibold text-slate-900">{{ item_status.qty_completed|floatformat:3 }}</span>{% else %}<span class="text-slate-400">0</span>{% endif %}
+            </td>
+            <td class="text-right tabular-nums">
+              {% if item_status and item_status.qty_completed %}
+                {% with remaining=item.quantity_value|subtract:item_status.qty_completed %}
+                  {% if remaining <= 0 %}<span class="badge badge-green"><i class="fa fa-check"></i> Done</span>{% else %}<span class="font-semibold text-amber-600">{{ remaining|floatformat:3 }}</span>{% endif %}
+                {% endwith %}
+              {% else %}
+                <span class="text-slate-500">{{ item.quantity_value|floatformat:3 }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <input type="text" inputmode="numeric" name="qty_completed_{{ item.id }}" class="input input-sm qty-input text-center"
+                     min="0" max="{{ item.quantity_value }}" placeholder="—" aria-label="Qty this update">
+              <p class="field-error qty-error hidden"></p>
+            </td>
+            <td>
+              {% if item_status %}{% include "components/status_badge.html" with status=item_status.status %}{% else %}<span class="badge badge-gray">Not set</span>{% endif %}
+            </td>
+          </tr>
+          {% endwith %}
+          {% empty %}
+          <tr><td colspan="8"><div class="empty-state"><p class="empty-state-text">No items found for this PO.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% else %}
+  <!-- ===== NORMAL MODE ===== -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">New status</h2>
+        <p class="card-subtitle">Every update is kept in the process history.</p>
+      </div>
+    </div>
+    <div class="card-body space-y-5">
+      {% include "components/form_field.html" with field=form.current_status label="Status" %}
+      {% include "components/form_field.html" with field=form.remark %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="form-actions">
+    <a href="{% url 'po:po_process_list' po.id %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> Save Update</button>
+  </div>
+</form>
 {% endblock %}
 {% block extra_js %}
 {% if has_item_tracking %}
 <script>
-$(document).ready(function() {
-    
-    // ========================================
-    // SELECT ALL CHECKBOX
-    // ========================================
-    $("#select-all-items").on("change", function() {
-        $(".item-checkbox").prop("checked", this.checked);
+(function () {
+  var form      = document.getElementById("process-update-form");
+  var selectAll = document.getElementById("select-all-items");
+  var boxes     = Array.prototype.slice.call(document.querySelectorAll(".item-checkbox"));
+  var countEl   = document.getElementById("selected-count");
+
+  function qtyFor(box) { return box.closest("tr").querySelector(".qty-input"); }
+
+  function setError(input, msg) {
+    var err = input.parentNode.querySelector(".qty-error");
+    input.classList.toggle("input-error", !!msg);
+    err.textContent = msg || "";
+    err.classList.toggle("hidden", !msg);
+  }
+
+  function refresh() {
+    var checked = boxes.filter(function (b) { return b.checked; });
+    countEl.textContent = checked.length + " selected";
+    selectAll.checked = boxes.length > 0 && checked.length === boxes.length;
+    selectAll.indeterminate = checked.length > 0 && checked.length < boxes.length;
+    boxes.forEach(function (b) { b.closest("tr").classList.toggle("bg-blue-50/50", b.checked); });
+  }
+
+  // Select all / one
+  selectAll.addEventListener("change", function () {
+    boxes.forEach(function (b) { b.checked = selectAll.checked; });
+    refresh();
+  });
+  boxes.forEach(function (b) { b.addEventListener("change", refresh); });
+
+  document.querySelectorAll(".qty-input").forEach(function (input) {
+    // Typing a qty ticks the row automatically
+    input.addEventListener("input", function () {
+      var box = input.closest("tr").querySelector(".item-checkbox");
+      if (input.value.trim() && !box.checked) { box.checked = true; refresh(); }
+      setError(input, "");
     });
-    
-    // Update select-all state when individual checkbox changes
-    $(".item-checkbox").on("change", function() {
-        let total = $(".item-checkbox").length;
-        let checked = $(".item-checkbox:checked").length;
-        $("#select-all-items").prop("checked", total === checked);
+
+    // Whole numbers only; a leading minus is allowed for returns
+    input.addEventListener("keypress", function (e) {
+      var ch = e.key;
+      if (ch.length !== 1) return;
+      if (ch === "-" && input.selectionStart === 0 && input.value.indexOf("-") === -1) return;
+      if ("0123456789".indexOf(ch) === -1) e.preventDefault();
     });
-    
-    // ========================================
-    // INTEGER ONLY VALIDATION FOR QTY
-    // ========================================
-    $(".qty-input").on("keypress", function(e) {
-        let allowedChars = "0123456789-";
-        let char = String.fromCharCode(e.which);
-        
-        // Allow minus only as the first character
-        if (char === "-" && $(this).val().length === 0) {
-            return true;
-        }
-        
-        if ("0123456789".indexOf(char) === -1) {
-            e.preventDefault();
-            return false;
-        }
+
+    input.addEventListener("paste", function (e) {
+      var pasted = (e.clipboardData || window.clipboardData).getData("text").trim();
+      if (!/^-?\d+$/.test(pasted)) {
+        e.preventDefault();
+        setError(input, "Only whole numbers (negative for returns).");
+        setTimeout(function () { setError(input, ""); }, 2000);
+      }
     });
-    
-    $(".qty-input").on("paste", function(e) {
-        let pastedData = e.originalEvent.clipboardData.getData('text');
-        
-        // Allow optional leading minus followed by digits
-        if (!/^-?\d+$/.test(pastedData)) {
-            e.preventDefault();
-            $(this).addClass("is-invalid");
-            if (!$(this).next('.invalid-feedback').length) {
-                $(this).after('<div class="invalid-feedback d-block">Only whole numbers allowed (negative for returns)</div>');
-            }
-            setTimeout(() => {
-                $(this).removeClass("is-invalid");
-                $(this).next('.invalid-feedback').remove();
-            }, 2000);
-        }
+  });
+
+  // Runs before the themed confirm: a failed check stops the submit.
+  form.addEventListener("submit", function (e) {
+    var checked = boxes.filter(function (b) { return b.checked; });
+    if (checked.length === 0) {
+      e.preventDefault();
+      uiAlert({ tone: "warning", title: "No items selected", text: "Tick at least one item to update." });
+      return;
+    }
+    var firstBad = null;
+    checked.forEach(function (b) {
+      var input = qtyFor(b);
+      var v = input.value.trim();
+      if (!v || v === "0" || v === "-" || !/^-?\d+$/.test(v)) {
+        setError(input, "Qty required (negative for returns).");
+        firstBad = firstBad || input;
+      }
     });
-    
-    // ========================================
-    // FORM VALIDATION ON SUBMIT
-    // ========================================
-    $("form").on("submit", function(e) {
-        let checkedCount = $(".item-checkbox:checked").length;
-        
-        if (checkedCount === 0) {
-            e.preventDefault();
-            alert("Please select at least one item to update.");
-            return false;
-        }
-        
-        // Check if checked items have qty entered
-        let hasError = false;
-        $(".item-checkbox:checked").each(function() {
-            let itemId = $(this).attr("name").replace("update_item_", "");
-            let qtyInput = $("input[name='qty_completed_" + itemId + "']");
-            let qtyValue = qtyInput.val().trim();
-            
-            // Block empty or exactly "0" or just "-"
-            if (!qtyValue || qtyValue === "0" || qtyValue === "-") {
-                hasError = true;
-                qtyInput.addClass("is-invalid");
-                if (!qtyInput.next('.invalid-feedback').length) {
-                    qtyInput.after('<div class="invalid-feedback d-block">Qty required (use negative for returns)</div>');
-                }
-            }
-        });
-        
-        if (hasError) {
-            e.preventDefault();
-            alert("Please enter quantity for all checked items.");
-            return false;
-        }
-        
-        return true;
-    });
-    
-});
+    if (firstBad) {
+      e.preventDefault();
+      uiAlert({ tone: "warning", title: "Quantity missing", text: "Enter a quantity for every ticked item." })
+        .then(function () { firstBad.focus(); });
+    }
+  });
+
+  refresh();
+})();
 </script>
 {% endif %}
 {% endblock %}

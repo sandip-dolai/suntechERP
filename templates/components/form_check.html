@@ -1,0 +1,13 @@
+{% load widget_tweaks %}{% comment %}
+  A checkbox shown as a clickable option tile.
+    {% include "components/form_check.html" with field=form.is_active label="Active" help="Shown in dropdowns" %}
+{% endcomment %}
+<label for="{{ field.id_for_label }}"
+       class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-3 transition hover:border-blue-300 hover:bg-blue-50/40 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50/60 {{ wrap }}">
+  {{ field|add_class:"checkbox"|add_class:"mt-0.5" }}
+  <span class="min-w-0">
+    <span class="block text-sm font-medium text-slate-800">{% firstof label field.label %}</span>
+    {% if help %}<span class="mt-0.5 block text-xs text-slate-500">{{ help }}</span>{% endif %}
+    {% for error in field.errors %}<span class="field-error block">{{ error }}</span>{% endfor %}
+  </span>
+</label>
