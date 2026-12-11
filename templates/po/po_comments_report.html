@@ -1,422 +1,183 @@
 {% extends 'base/base.html' %}
-{% load static %}
+
 {% block title %}PO Comments Report - Suntech ERP{% endblock %}
+{% block breadcrumb %}Purchase Orders <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Comments Report</span>{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-
-    <!-- ================= HEADER ================= -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">
-            <i class="fa fa-comment-o mr-1 text-warning"></i>
-            PO Comments Report
-        </h4>
-        <small class="text-muted">Total: {{ page_obj.paginator.count }} PO(s)</small>
-    </div>
-
-    <!-- ================= FILTER CARD ================= -->
-    <form method="get" id="filter-form">
-        <div class="card mb-3">
-            <div class="card-header">
-                <strong><i class="fa fa-filter mr-1"></i> Filters</strong>
-            </div>
-            <div class="card-body pb-2">
-                <div class="row align-items-end">
-
-                    <div class="col-md-3 mb-2">
-                        <label class="form-label small font-weight-bold mb-1">From Date</label>
-                        <input type="date"
-                               name="date_from"
-                               class="form-control"
-                               value="{{ filters.date_from }}">
-                    </div>
-
-                    <div class="col-md-3 mb-2">
-                        <label class="form-label small font-weight-bold mb-1">To Date</label>
-                        <input type="date"
-                               name="date_to"
-                               class="form-control"
-                               value="{{ filters.date_to }}">
-                    </div>
-
-                    <div class="col-md-2 mb-2">
-                        <label class="form-label small font-weight-bold mb-1">PO Number</label>
-                        <input type="text"
-                               name="po_number"
-                               class="form-control"
-                               placeholder="Search PO"
-                               value="{{ filters.po_number }}">
-                    </div>
-
-                    <div class="col-md-2 mb-2">
-                        <label class="form-label small font-weight-bold mb-1">OA Number</label>
-                        <input type="text"
-                               name="oa_number"
-                               class="form-control"
-                               placeholder="Search OA"
-                               value="{{ filters.oa_number }}">
-                    </div>
-
-                    <!-- Buttons -->
-                    <div class="col-md-2 mb-2 d-flex align-items-end" style="gap:6px;">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fa fa-filter"></i> Filter
-                        </button>
-                        
-                        <a href="{% url 'po:po_comments_report_excel' %}?{{ request.GET.urlencode }}"
-                           class="btn btn-success">
-                            <i class="fa fa-file-excel-o"></i> Excel
-                        </a>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-    </form>
-
-    <!-- ================= PO TABLE ================= -->
-    <div class="card">
-        <div class="card-body p-0">
-            <table class="table table-bordered table-hover table-sm mb-0">
-                <thead class="table-primary">
-                    <tr>
-                        <th style="width:40px;" class="text-center">#</th>
-                        <th>PO Number</th>
-                        <th>OA Number</th>
-                        <th>Company</th>
-                        <th class="text-center">PO Date</th>
-                        <th class="text-center">Status</th>
-                        <th class="text-center" style="width:130px;">Activity</th>
-                        <th class="text-center" style="width:80px;">Details</th>
-                    </tr>
-                </thead>
-                <tbody>
-
-                {% for po in page_obj %}
-
-                    <!-- ── Main PO Row ── -->
-                    <tr id="rpt-row-{{ po.pk }}">
-
-                        <td class="text-center text-muted">
-                            {{ page_obj.start_index|add:forloop.counter0 }}
-                        </td>
-
-                        <td>
-                            <a href="{% url 'po:po_process_list' po.pk %}"
-                               class="font-weight-bold" target="_blank">
-                                {{ po.po_number }}
-                            </a>
-                        </td>
-
-                        <td>{{ po.oa_number }}</td>
-                        <td>{{ po.company }}</td>
-                        <td class="text-center">{{ po.po_date }}</td>
-
-                        <td class="text-center">
-                            <span class="badge
-                                {% if po.po_status == 'COMPLETED' %}badge-success
-                                {% elif po.po_status == 'PENDING' %}badge-warning text-dark
-                                {% else %}badge-secondary{% endif %}">
-                                {{ po.get_po_status_display }}
-                            </span>
-                        </td>
-
-                        <!-- Activity indicators -->
-                        <td class="text-center">
-                            <!-- Notes badge -->
-                            <span class="badge {% if po.notes_count %}badge-primary{% else %}badge-light border{% endif %}"
-                                  title="{{ po.notes_count }} Note(s)">
-                                <i class="fa fa-sticky-note-o"></i> {{ po.notes_count }}
-                            </span>
-                            <!-- Tasks badge -->
-                            <span class="badge {% if po.tasks_count %}badge-info{% else %}badge-light border{% endif %}"
-                                  title="{{ po.tasks_count }} Task(s)">
-                                <i class="fa fa-check-square-o"></i> {{ po.tasks_count }}
-                            </span>
-                            <!-- Comments badge -->
-                            <span class="badge {% if po.comments_count %}badge-warning text-dark{% else %}badge-light border{% endif %}"
-                                  title="{{ po.comments_count }} Item Comment(s)">
-                                <i class="fa fa-comment-o"></i> {{ po.comments_count }}
-                            </span>
-                        </td>
-
-                        <!-- Expand button -->
-                        <td class="text-center">
-                            <button type="button"
-                                    class="btn btn-sm {% if po.notes_count or po.tasks_count or po.comments_count %}btn-warning{% else %}btn-outline-warning{% endif %} btn-rpt-expand"
-                                    data-po-id="{{ po.pk }}"
-                                    data-po-number="{{ po.po_number }}"
-                                    id="rpt-expand-btn-{{ po.pk }}"
-                                    title="View Notes, Tasks &amp; Comments">
-                                <i class="fa fa-chevron-down" id="rpt-expand-icon-{{ po.pk }}"></i>
-                            </button>
-                        </td>
-
-                    </tr>
-
-                    <!-- ── Accordion Detail Row ── -->
-                    <tr id="rpt-detail-{{ po.pk }}" style="display:none;">
-                        <td colspan="8" class="p-0">
-                            <div class="rpt-accordion-wrap" id="rpt-accordion-{{ po.pk }}">
-
-                                <!-- Loading state -->
-                                <div class="text-center py-4 rpt-loading-{{ po.pk }}">
-                                    <i class="fa fa-spinner fa-spin fa-lg text-muted"></i>
-                                    <span class="text-muted ml-2">Loading...</span>
-                                </div>
-
-                                <!-- Content (hidden until loaded) -->
-                                <div class="rpt-content-{{ po.pk }}" style="display:none;">
-
-                                    <!-- Tab nav -->
-                                    <ul class="nav nav-tabs px-3 pt-2 bg-light border-bottom"
-                                        id="rpt-tabs-{{ po.pk }}" role="tablist">
-                                        <li class="nav-item">
-                                            <a class="nav-link active"
-                                               data-toggle="tab"
-                                               href="#rpt-comments-{{ po.pk }}"
-                                               role="tab">
-                                                <i class="fa fa-comment-o"></i> Item Comments
-                                            </a>
-                                        </li>
-                                        <li class="nav-item">
-                                            <a class="nav-link"
-                                               data-toggle="tab"
-                                               href="#rpt-notes-{{ po.pk }}"
-                                               role="tab">
-                                                <i class="fa fa-sticky-note-o"></i> Notes
-                                                <span class="badge badge-secondary ml-1 rpt-notes-badge-{{ po.pk }}">0</span>
-                                            </a>
-                                        </li>
-                                        <li class="nav-item">
-                                            <a class="nav-link"
-                                               data-toggle="tab"
-                                               href="#rpt-tasks-{{ po.pk }}"
-                                               role="tab">
-                                                <i class="fa fa-check-square-o"></i> Tasks
-                                                <span class="badge badge-secondary ml-1 rpt-tasks-badge-{{ po.pk }}">0</span>
-                                            </a>
-                                        </li>
-                                    </ul>
-
-                                    <div class="tab-content p-3">
-
-                                        <!-- ── Tab 1: Item Comments ── -->
-                                        <div class="tab-pane fade show active p-0"
-                                             id="rpt-comments-{{ po.pk }}" role="tabpanel">
-                                            <table class="table table-bordered table-sm mb-0">
-                                                <thead class="thead-dark">
-                                                    <tr>
-                                                        <th style="width:35px;" class="text-center">#</th>
-                                                        <th style="width:110px;">Code</th>
-                                                        <th>Material Description</th>
-                                                        <th class="text-center" style="width:70px;">Qty</th>
-                                                        <th class="text-center" style="width:55px;">UOM</th>
-                                                        <th style="min-width:240px;">
-                                                            Comment
-                                                            <small class="text-muted font-weight-normal ml-1">
-                                                                (<i class="fa fa-microphone"></i> to dictate)
-                                                            </small>
-                                                        </th>
-                                                        <th class="text-center" style="width:75px;">Save</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody class="rpt-comment-tbody-{{ po.pk }}">
-                                                </tbody>
-                                            </table>
-                                        </div>
-
-                                        <!-- ── Tab 2: Notes ── -->
-                                        <div class="tab-pane fade"
-                                             id="rpt-notes-{{ po.pk }}" role="tabpanel">
-
-                                            <!-- Add note -->
-                                            <div class="card mb-3 border-warning">
-                                                <div class="card-body p-2">
-                                                    <label class="font-weight-bold small text-muted mb-1">
-                                                        <i class="fa fa-pencil"></i> Add New Note
-                                                        <small class="font-weight-normal">&nbsp;Ctrl+Enter to save</small>
-                                                    </label>
-                                                    <div class="d-flex align-items-start" style="gap:8px;">
-                                                        <textarea
-                                                            class="form-control rpt-note-input-{{ po.pk }}"
-                                                            rows="2"
-                                                            style="font-size:13px;resize:vertical;"
-                                                            placeholder="Type your note here..."></textarea>
-                                                        <div class="d-flex flex-column" style="gap:6px;">
-                                                            <button type="button"
-                                                                    class="mic-btn rpt-note-mic-{{ po.pk }}"
-                                                                    data-po-id="{{ po.pk }}"
-                                                                    data-target="note"
-                                                                    title="Click to dictate">
-                                                                <i class="fa fa-microphone"></i>
-                                                            </button>
-                                                            <button type="button"
-                                                                    class="btn btn-warning btn-sm rpt-btn-add-note-{{ po.pk }}"
-                                                                    data-po-id="{{ po.pk }}"
-                                                                    title="Save note">
-                                                                <i class="fa fa-save"></i>
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div class="rpt-notes-list-{{ po.pk }}"></div>
-                                            <div class="rpt-notes-empty-{{ po.pk }} text-center text-muted py-3"
-                                                 style="display:none;">
-                                                <i class="fa fa-sticky-note-o fa-2x d-block mb-2"></i>
-                                                No notes yet.
-                                            </div>
-
-                                        </div>
-
-                                        <!-- ── Tab 3: Tasks ── -->
-                                        <div class="tab-pane fade"
-                                             id="rpt-tasks-{{ po.pk }}" role="tabpanel">
-
-                                            <!-- Add task -->
-                                            <div class="card mb-3 border-warning">
-                                                <div class="card-body p-2">
-                                                    <label class="font-weight-bold small text-muted mb-1">
-                                                        <i class="fa fa-plus-square-o"></i> Add New Task
-                                                        <small class="font-weight-normal">&nbsp;Enter to add</small>
-                                                    </label>
-                                                    <div class="d-flex align-items-center" style="gap:8px;">
-                                                        <input type="text"
-                                                               class="form-control rpt-task-input-{{ po.pk }}"
-                                                               placeholder="Type a task..."
-                                                               maxlength="500"
-                                                               style="font-size:13px;">
-                                                        <button type="button"
-                                                                class="mic-btn rpt-task-mic-{{ po.pk }}"
-                                                                data-po-id="{{ po.pk }}"
-                                                                data-target="task"
-                                                                title="Click to dictate">
-                                                            <i class="fa fa-microphone"></i>
-                                                        </button>
-                                                        <button type="button"
-                                                                class="btn btn-warning btn-sm rpt-btn-add-task-{{ po.pk }}"
-                                                                data-po-id="{{ po.pk }}"
-                                                                style="white-space:nowrap;">
-                                                            <i class="fa fa-plus"></i> Add
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div class="rpt-tasks-list-{{ po.pk }}"></div>
-                                            <div class="rpt-tasks-empty-{{ po.pk }} text-center text-muted py-3"
-                                                 style="display:none;">
-                                                <i class="fa fa-check-square-o fa-2x d-block mb-2"></i>
-                                                No tasks yet.
-                                            </div>
-
-                                        </div>
-
-                                    </div>
-                                    <!-- end tab-content -->
-
-                                </div>
-                                <!-- end rpt-content -->
-
-                            </div>
-                        </td>
-                    </tr>
-
-                {% empty %}
-                    <tr>
-                        <td colspan="8" class="text-center text-muted py-4">
-                            No Purchase Orders found.
-                        </td>
-                    </tr>
-                {% endfor %}
-
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {% include "components/pagination.html" %}
-
+<div class="page-header">
+  <div>
+    <h1 class="page-title">PO Comments Report</h1>
+    <p class="page-subtitle">{{ page_obj.paginator.count }} PO{{ page_obj.paginator.count|pluralize }} · open a row to read or add item comments, notes and tasks</p>
+  </div>
 </div>
 
+<!-- ================= FILTERS ================= -->
+<form method="get" id="filter-form" class="filter-bar">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div>
+      <label class="label" for="f-date-from">From Date</label>
+      <input type="date" id="f-date-from" name="date_from" class="input" value="{{ filters.date_from }}">
+    </div>
+    <div>
+      <label class="label" for="f-date-to">To Date</label>
+      <input type="date" id="f-date-to" name="date_to" class="input" value="{{ filters.date_to }}">
+    </div>
+    <div>
+      <label class="label" for="f-po">PO Number</label>
+      <input type="text" id="f-po" name="po_number" class="input" placeholder="Search PO" value="{{ filters.po_number }}">
+    </div>
+    <div>
+      {% include "components/oa_select.html" with oa_numbers=oa_numbers selected=filters.oa_number %}
+    </div>
+    <div class="flex flex-wrap items-end justify-end gap-2">
+      <a href="{% url 'po:po_comments_report' %}" class="btn btn-ghost"><i class="fa fa-refresh"></i> Reset</a>
+      <button type="submit" class="btn btn-primary"><i class="fa fa-filter"></i> Apply</button>
+      <a href="{% url 'po:po_comments_report_excel' %}?{{ request.GET.urlencode }}" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Excel</a>
+    </div>
+  </div>
+</form>
 
-<!-- =====================================================
-     STYLES
-====================================================== -->
-<style>
+{% csrf_token %}
 
-.rpt-accordion-wrap {
-    background: #f8f9fa;
-    border-top: 2px solid #ffc107;
-    border-bottom: 1px solid #dee2e6;
-}
+<!-- ================= PO TABLE ================= -->
+<div class="card">
+  <div class="table-wrap">
+    <table class="table-ui table-hover min-w-[860px]">
+      <thead>
+        <tr>
+          <th class="w-12 text-center">#</th>
+          <th>PO Number</th>
+          <th>OA Number</th>
+          <th>Company</th>
+          <th>PO Date</th>
+          <th>Status</th>
+          <th>Activity</th>
+          <th class="w-20 text-right">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for po in page_obj %}
+        <!-- ── Main PO Row ── -->
+        <tr id="rpt-row-{{ po.pk }}">
+          <td class="text-center text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td><a href="{% url 'po:po_process_list' po.pk %}" target="_blank" class="font-semibold text-slate-900 hover:text-blue-600">{{ po.po_number }}</a></td>
+          <td class="font-medium text-slate-700">{{ po.oa_number }}</td>
+          <td class="max-w-56 truncate" title="{{ po.company }}">{{ po.company }}</td>
+          <td class="whitespace-nowrap">{{ po.po_date }}</td>
+          <td>
+            <span class="badge badge-dot {% if po.po_status == 'COMPLETED' %}badge-green{% elif po.po_status == 'PENDING' %}badge-amber{% else %}badge-gray{% endif %}">{{ po.get_po_status_display }}</span>
+          </td>
+          <td>
+            <div class="flex flex-wrap gap-1">
+              <span class="badge {% if po.notes_count %}badge-blue{% else %}badge-gray opacity-60{% endif %} rpt-count-notes" title="{{ po.notes_count }} note(s)"><i class="fa fa-sticky-note-o"></i> <span>{{ po.notes_count }}</span></span>
+              <span class="badge {% if po.tasks_count %}badge-cyan{% else %}badge-gray opacity-60{% endif %} rpt-count-tasks" title="{{ po.tasks_count }} task(s)"><i class="fa fa-check-square-o"></i> <span>{{ po.tasks_count }}</span></span>
+              <span class="badge {% if po.comments_count %}badge-amber{% else %}badge-gray opacity-60{% endif %}" title="{{ po.comments_count }} item comment(s)"><i class="fa fa-comment-o"></i> {{ po.comments_count }}</span>
+            </div>
+          </td>
+          <td>
+            <div class="flex justify-end">
+              <button type="button" class="btn btn-icon btn-rpt-expand {% if po.notes_count or po.tasks_count or po.comments_count %}!text-amber-600{% endif %}"
+                      data-po-id="{{ po.pk }}" data-po-number="{{ po.po_number }}" id="rpt-expand-btn-{{ po.pk }}"
+                      aria-expanded="false" title="View notes, tasks &amp; comments">
+                <i class="fa fa-angle-down text-base transition-transform" id="rpt-expand-icon-{{ po.pk }}"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
 
-/* ── Mic button ── */
-.mic-btn {
-    flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: 2px solid #6c757d;
-    background: #fff;
-    color: #6c757d;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.mic-btn:hover     { border-color: #dc3545; color: #dc3545; }
-.mic-btn.recording { border-color: #dc3545; background: #dc3545; color: #fff; animation: mic-pulse 1s infinite; }
+        <!-- ── Accordion Detail Row ── -->
+        <tr id="rpt-detail-{{ po.pk }}" class="hidden">
+          <td colspan="8" class="!p-0">
+            <div class="border-y-2 border-t-amber-300 border-b-slate-200 bg-slate-50/80" id="rpt-accordion-{{ po.pk }}">
 
-@keyframes mic-pulse {
-    0%   { box-shadow: 0 0 0 0   rgba(220,53,69,0.5); }
-    70%  { box-shadow: 0 0 0 8px rgba(220,53,69,0);   }
-    100% { box-shadow: 0 0 0 0   rgba(220,53,69,0);   }
-}
+              <div class="rpt-loading-{{ po.pk }} py-8 text-center text-slate-400">
+                <span class="spinner"></span> <span class="ml-2 text-sm">Loading…</span>
+              </div>
 
-/* ── Item comment cells ── */
-.rpt-comment-wrap  { display:flex; align-items:flex-start; gap:6px; }
-.rpt-comment-ta {
-    flex:1; min-height:52px; font-size:13px; resize:vertical;
-    border:1px solid #ced4da; border-radius:4px; padding:5px 7px;
-    transition: border-color 0.2s;
-}
-.rpt-comment-ta:focus {
-    outline:none; border-color:#ffc107;
-    box-shadow:0 0 0 2px rgba(255,193,7,0.2);
-}
-.rpt-save-btn        { white-space:nowrap; }
-.rpt-saved-badge     { display:none; font-size:11px; }
+              <div class="rpt-content-{{ po.pk }} hidden">
+                <div class="tabs bg-white px-4" data-tabs role="tablist">
+                  <button type="button" class="tab is-active" id="rpt-tab-comments-{{ po.pk }}" data-tab-target="#rpt-comments-{{ po.pk }}" role="tab"><i class="fa fa-comment-o"></i> Item comments</button>
+                  <button type="button" class="tab" data-tab-target="#rpt-notes-{{ po.pk }}" role="tab"><i class="fa fa-sticky-note-o"></i> Notes <span class="badge badge-gray rpt-notes-badge-{{ po.pk }}">0</span></button>
+                  <button type="button" class="tab" data-tab-target="#rpt-tasks-{{ po.pk }}" role="tab"><i class="fa fa-check-square-o"></i> Tasks <span class="badge badge-gray rpt-tasks-badge-{{ po.pk }}">0</span></button>
+                </div>
 
-/* ── Note card ── */
-.note-card {
-    background:#fffde7; border:1px solid #ffe082;
-    border-radius:6px; padding:10px 12px; margin-bottom:8px; position:relative;
-}
-.note-card .note-meta { font-size:11px; color:#888; margin-bottom:4px; }
-.note-card .note-text { font-size:13px; white-space:pre-wrap; word-break:break-word; padding-right:38px; }
-.note-card .btn-del-note { position:absolute; top:8px; right:8px; }
+                <div class="p-4">
+                  <!-- ── Tab 1: Item Comments ── -->
+                  <div class="tab-panel is-active" id="rpt-comments-{{ po.pk }}" role="tabpanel">
+                    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                      <table class="table-ui table-compact">
+                        <thead>
+                          <tr>
+                            <th class="w-10 text-center">#</th>
+                            <th class="w-28">Code</th>
+                            <th>Material Description</th>
+                            <th class="w-20 text-right">Qty</th>
+                            <th class="w-16">UOM</th>
+                            <th class="min-w-[260px]">Comment <span class="ml-1 font-normal normal-case tracking-normal text-slate-400">(<i class="fa fa-microphone"></i> to dictate)</span></th>
+                            <th class="w-24 text-center">Save</th>
+                          </tr>
+                        </thead>
+                        <tbody class="rpt-comment-tbody-{{ po.pk }}"></tbody>
+                      </table>
+                    </div>
+                  </div>
 
-/* ── Task row ── */
-.task-item {
-    display:flex; align-items:center; gap:10px;
-    padding:8px 12px; border:1px solid #dee2e6;
-    border-radius:6px; margin-bottom:6px; background:#fff; transition:background 0.15s;
-}
-.task-item.completed              { background:#f1f8e9; }
-.task-item .task-label            { flex:1; font-size:13px; word-break:break-word; }
-.task-item.completed .task-label  { text-decoration:line-through; color:#999; }
-.task-item .task-meta             { font-size:11px; color:#aaa; white-space:nowrap; }
+                  <!-- ── Tab 2: Notes ── -->
+                  <div class="tab-panel" id="rpt-notes-{{ po.pk }}" role="tabpanel">
+                    <div class="mb-4 rounded-xl border border-slate-200 bg-white p-3">
+                      <label class="label">Add a note <span class="font-normal text-slate-400">· Ctrl+Enter to save</span></label>
+                      <div class="flex items-start gap-2">
+                        <textarea class="input rpt-note-input-{{ po.pk }}" rows="2" placeholder="Type your note here…"></textarea>
+                        <div class="flex flex-col gap-1.5">
+                          <button type="button" class="mic-btn rpt-note-mic-{{ po.pk }}" data-po-id="{{ po.pk }}" data-target="note" data-mic-key="{{ po.pk }}-note" title="Click to dictate"><i class="fa fa-microphone"></i></button>
+                          <button type="button" class="btn btn-primary size-9 p-0 rpt-btn-add-note-{{ po.pk }}" data-po-id="{{ po.pk }}" title="Save note"><i class="fa fa-save"></i></button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="rpt-notes-list-{{ po.pk }}"></div>
+                    <div class="rpt-notes-empty-{{ po.pk }} empty-state hidden py-6">
+                      <div class="empty-state-icon"><i class="fa fa-sticky-note-o"></i></div>
+                      <p class="empty-state-text">No notes yet.</p>
+                    </div>
+                  </div>
 
-</style>
+                  <!-- ── Tab 3: Tasks ── -->
+                  <div class="tab-panel" id="rpt-tasks-{{ po.pk }}" role="tabpanel">
+                    <div class="mb-4 rounded-xl border border-slate-200 bg-white p-3">
+                      <label class="label">Add a task <span class="font-normal text-slate-400">· Enter to add</span></label>
+                      <div class="flex items-center gap-2">
+                        <input type="text" class="input rpt-task-input-{{ po.pk }}" placeholder="Type a task…" maxlength="500">
+                        <button type="button" class="mic-btn rpt-task-mic-{{ po.pk }}" data-po-id="{{ po.pk }}" data-target="task" data-mic-key="{{ po.pk }}-task" title="Click to dictate"><i class="fa fa-microphone"></i></button>
+                        <button type="button" class="btn btn-primary rpt-btn-add-task-{{ po.pk }}" data-po-id="{{ po.pk }}"><i class="fa fa-plus"></i> Add</button>
+                      </div>
+                    </div>
+                    <div class="rpt-tasks-list-{{ po.pk }}"></div>
+                    <div class="rpt-tasks-empty-{{ po.pk }} empty-state hidden py-6">
+                      <div class="empty-state-icon"><i class="fa fa-check-square-o"></i></div>
+                      <p class="empty-state-text">No tasks yet.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
+            </div>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="8">
+            <div class="empty-state"><div class="empty-state-icon"><i class="fa fa-comment-o"></i></div><p class="empty-state-title">No purchase orders found</p></div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/pagination.html" %}
+</div>
+{% endblock %}
 
-<!-- =====================================================
-     JAVASCRIPT
-====================================================== -->
+{% block extra_js %}
 <script>
 (function () {
 
@@ -431,11 +192,8 @@
     }
 
     // ── HTML escape ───────────────────────────────────────────────
-    function esc(s) {
-        return String(s)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
+    var esc = window.uiEscape;
+    function show(el, on) { if (el) el.classList.toggle("hidden", !on); }
 
     // ── Stop a single mic by key ──────────────────────────────────
     function stopMic(key) {
@@ -467,10 +225,12 @@
         var detRow = document.getElementById("rpt-detail-" + poId);
         var icon   = document.getElementById("rpt-expand-icon-" + poId);
 
-        if (detRow.style.display === "none" || detRow.style.display === "") {
+        if (detRow.classList.contains("hidden")) {
             // Open
-            detRow.style.display = "table-row";
-            icon.className       = "fa fa-chevron-up";
+            show(detRow, true);
+            icon.classList.add("rotate-180");
+            btn.classList.add("!bg-amber-50");
+            btn.setAttribute("aria-expanded", "true");
 
             // Lazy load — only fetch once
             if (!loaded[poId]) {
@@ -479,8 +239,10 @@
             }
         } else {
             // Close
-            detRow.style.display = "none";
-            icon.className       = "fa fa-chevron-down";
+            show(detRow, false);
+            icon.classList.remove("rotate-180");
+            btn.classList.remove("!bg-amber-50");
+            btn.setAttribute("aria-expanded", "false");
             stopAllMicsForPo(poId);
         }
     });
@@ -499,8 +261,8 @@
             renderNotes(poId,    res[1].notes   || []);
             renderTasks(poId,    res[2].tasks   || []);
 
-            document.querySelector(".rpt-loading-" + poId).style.display = "none";
-            document.querySelector(".rpt-content-" + poId).style.display = "block";
+            show(document.querySelector(".rpt-loading-" + poId), false);
+            show(document.querySelector(".rpt-content-" + poId), true);
 
             // Wire up add note / add task buttons + mic buttons
             wireNoteAdd(poId);
@@ -508,9 +270,9 @@
             wireMics(poId);
         })
         .catch(function () {
+            loaded[poId] = false;   // allow a retry on the next open
             document.querySelector(".rpt-loading-" + poId).innerHTML =
-                '<p class="text-danger text-center py-3">' +
-                '<i class="fa fa-exclamation-triangle"></i> Failed to load. Please try again.</p>';
+                '<p class="py-2 text-sm text-red-600"><i class="fa fa-exclamation-triangle"></i> Couldn\'t load this PO. Close and open the row to try again.</p>';
         });
     }
 
@@ -523,21 +285,21 @@
 
         if (!items || items.length === 0) {
             tbody.innerHTML =
-                '<tr><td colspan="7" class="text-center text-muted py-3">No items found for this PO.</td></tr>';
+                '<tr><td colspan="7"><div class="empty-state py-6"><p class="empty-state-text">No items found for this PO.</p></div></td></tr>';
             return;
         }
 
         items.forEach(function (item, idx) {
             var tr = document.createElement("tr");
             tr.innerHTML =
-                '<td class="text-center text-muted">' + (idx + 1) + '</td>' +
-                '<td><small>' + esc(item.material_code) + '</small></td>' +
-                '<td style="font-size:13px;">' + esc(item.material_description) + '</td>' +
-                '<td class="text-center">' + parseFloat(item.quantity_value).toFixed(2) + '</td>' +
-                '<td class="text-center">' + esc(item.uom) + '</td>' +
+                '<td class="text-center text-slate-400">' + (idx + 1) + '</td>' +
+                '<td class="text-xs text-slate-500">' + esc(item.material_code) + '</td>' +
+                '<td class="text-[13px]">' + esc(item.material_description) + '</td>' +
+                '<td class="text-right tabular-nums">' + parseFloat(item.quantity_value).toFixed(2) + '</td>' +
+                '<td>' + esc(item.uom) + '</td>' +
                 '<td>' +
-                    '<div class="rpt-comment-wrap">' +
-                        '<textarea class="rpt-comment-ta" id="rpt-cmt-' + poId + '-' + item.id + '" rows="2"' +
+                    '<div class="flex items-start gap-2">' +
+                        '<textarea class="input input-sm min-h-[52px] flex-1" id="rpt-cmt-' + poId + '-' + item.id + '" rows="2"' +
                             ' placeholder="Add comment...">' + esc(item.comment || '') + '</textarea>' +
                         '<button type="button" class="mic-btn rpt-cmt-mic"' +
                             ' data-po-id="' + poId + '" data-item-id="' + item.id + '"' +
@@ -548,11 +310,11 @@
                     '</div>' +
                 '</td>' +
                 '<td class="text-center">' +
-                    '<button type="button" class="btn btn-sm btn-warning rpt-save-btn rpt-cmt-save"' +
+                    '<button type="button" class="btn btn-secondary btn-sm rpt-cmt-save"' +
                         ' data-po-id="' + poId + '" data-item-id="' + item.id + '">' +
                         '<i class="fa fa-save"></i> Save' +
                     '</button>' +
-                    '<span class="badge badge-success rpt-saved-badge" id="rpt-saved-' + poId + '-' + item.id + '">' +
+                    '<span class="badge badge-green mt-1.5 hidden" id="rpt-saved-' + poId + '-' + item.id + '">' +
                         '<i class="fa fa-check"></i> Saved' +
                     '</span>' +
                 '</td>';
@@ -583,8 +345,14 @@
         var saveBtn = document.querySelector('.rpt-cmt-save[data-po-id="' + poId + '"][data-item-id="' + itemId + '"]');
         var badge   = document.getElementById("rpt-saved-" + poId + "-" + itemId);
         if (!ta) return;
+        uiConfirm({
+            tone: "save",
+            title: "Save this comment?",
+            text: ta.value.trim() ? "The comment will be saved on this item." : "The comment is empty. Saving will clear it.",
+        }).then(function (ok) {
+        if (!ok) return;
         saveBtn.disabled  = true;
-        saveBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+        saveBtn.innerHTML = '<span class="spinner"></span>';
         fetch("/po/" + poId + "/comments/", {
             method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
@@ -595,14 +363,16 @@
             saveBtn.disabled  = false;
             saveBtn.innerHTML = '<i class="fa fa-save"></i> Save';
             if (data.success) {
-                badge.style.display = "inline-block";
-                setTimeout(function () { badge.style.display = "none"; }, 2500);
-            } else { alert("Failed to save comment."); }
+                show(badge, true);
+                setTimeout(function () { show(badge, false); }, 2500);
+                uiToast("Comment saved.", "success");
+            } else { uiToast("Failed to save the comment.", "error"); }
         })
         .catch(function () {
             saveBtn.disabled  = false;
             saveBtn.innerHTML = '<i class="fa fa-save"></i> Save';
-            alert("Network error.");
+            uiToast("Network error. The comment wasn't saved.", "error");
+        });
         });
     }
 
@@ -613,14 +383,14 @@
         var badge = document.querySelector(".rpt-notes-badge-" + poId);
         if (badge) badge.textContent = notes.length;
         if (notes.length === 0) {
-            document.querySelector(".rpt-notes-empty-" + poId).style.display = "block";
+            show(document.querySelector(".rpt-notes-empty-" + poId), true);
             return;
         }
         notes.forEach(function (n) { buildNoteCard(poId, n, false); });
     }
 
     function buildNoteCard(poId, n, prepend) {
-        document.querySelector(".rpt-notes-empty-" + poId).style.display = "none";
+        show(document.querySelector(".rpt-notes-empty-" + poId), false);
         var container = document.querySelector(".rpt-notes-list-" + poId);
         var div = document.createElement("div");
         div.className      = "note-card";
@@ -628,12 +398,12 @@
         div.innerHTML =
             '<div class="note-meta">' +
                 '<i class="fa fa-user-o"></i> ' + esc(n.created_by) +
-                ' &nbsp;·&nbsp; <i class="fa fa-clock-o"></i> ' + n.created_at +
+                ' · <i class="fa fa-clock-o"></i> ' + esc(n.created_at) +
             '</div>' +
             '<div class="note-text">' + esc(n.note) + '</div>' +
-            '<button type="button" class="btn btn-sm btn-outline-danger btn-del-note"' +
+            '<button type="button" class="btn btn-icon danger btn-del-note"' +
                 ' data-note-id="' + n.id + '" data-po-id="' + poId + '" title="Delete note">' +
-                '<i class="fa fa-trash"></i>' +
+                '<i class="fa fa-trash-o"></i>' +
             '</button>';
         if (prepend) { container.insertBefore(div, container.firstChild); }
         else         { container.appendChild(div); }
@@ -650,7 +420,7 @@
         var ta = document.querySelector(".rpt-note-input-" + poId);
         if (ta) {
             ta.addEventListener("keydown", function (e) {
-                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { addNote(poId); }
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); addNote(poId); }
             });
         }
     }
@@ -660,8 +430,10 @@
         var btn = document.querySelector(".rpt-btn-add-note-" + poId);
         var text = ta.value.trim();
         if (!text) { ta.focus(); return; }
+        uiConfirm({ tone: "save", title: "Save this note?", text: "The note will be added to this PO." }).then(function (ok) {
+        if (!ok) return;
         btn.disabled  = true;
-        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+        btn.innerHTML = '<span class="spinner"></span>';
         fetch("/po/" + poId + "/notes/", {
             method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
@@ -679,23 +451,20 @@
                 if (badge) badge.textContent = parseInt(badge.textContent || 0) + 1;
                 // Update row activity badge
                 updateRowBadge(poId, "notes");
-            } else { alert(data.error || "Failed to save note."); }
+                uiToast("Note added.", "success");
+            } else { uiToast(data.error || "Failed to save the note.", "error"); }
         })
         .catch(function () {
             btn.disabled  = false;
             btn.innerHTML = '<i class="fa fa-save"></i>';
-            alert("Network error.");
+            uiToast("Network error. The note wasn't saved.", "error");
+        });
         });
     }
 
     function deleteNote(poId, noteId) {
-        Swal.fire({
-            title: "Delete this note?", icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#dc3545", cancelButtonColor: "#6c757d",
-            confirmButtonText: "Yes, delete", cancelButtonText: "Cancel",
-        }).then(function (r) {
-            if (!r.isConfirmed) return;
+        uiConfirm({ tone: "delete", title: "Delete this note?", text: "This can't be undone." }).then(function (ok) {
+            if (!ok) return;
             fetch("/po/" + poId + "/notes/", {
                 method: "DELETE", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
@@ -709,11 +478,12 @@
                     var badge = document.querySelector(".rpt-notes-badge-" + poId);
                     var count = Math.max(0, parseInt(badge ? badge.textContent : 1) - 1);
                     if (badge) badge.textContent = count;
-                    if (count === 0) document.querySelector(".rpt-notes-empty-" + poId).style.display = "block";
+                    if (count === 0) show(document.querySelector(".rpt-notes-empty-" + poId), true);
                     updateRowBadge(poId, "notes");
-                } else { alert("Failed to delete note."); }
+                    uiToast("Note deleted.", "success");
+                } else { uiToast("Failed to delete the note.", "error"); }
             })
-            .catch(function () { alert("Network error."); });
+            .catch(function () { uiToast("Network error. The note wasn't deleted.", "error"); });
         });
     }
 
@@ -724,27 +494,26 @@
         var badge = document.querySelector(".rpt-tasks-badge-" + poId);
         if (badge) badge.textContent = tasks.length;
         if (tasks.length === 0) {
-            document.querySelector(".rpt-tasks-empty-" + poId).style.display = "block";
+            show(document.querySelector(".rpt-tasks-empty-" + poId), true);
             return;
         }
         tasks.forEach(function (t) { buildTaskRow(poId, t); });
     }
 
     function buildTaskRow(poId, t) {
-        document.querySelector(".rpt-tasks-empty-" + poId).style.display = "none";
+        show(document.querySelector(".rpt-tasks-empty-" + poId), false);
         var list = document.querySelector(".rpt-tasks-list-" + poId);
         var div  = document.createElement("div");
         div.className      = "task-item" + (t.is_completed ? " completed" : "");
         div.dataset.taskId = t.id;
         div.innerHTML =
-            '<input type="checkbox" class="rpt-task-cb" data-po-id="' + poId + '" data-task-id="' + t.id + '"' +
-                (t.is_completed ? " checked" : "") +
-                ' style="width:18px;height:18px;cursor:pointer;flex-shrink:0;">' +
+            '<input type="checkbox" class="checkbox rpt-task-cb" data-po-id="' + poId + '" data-task-id="' + t.id + '"' +
+                (t.is_completed ? " checked" : "") + ' aria-label="Mark task done">' +
             '<span class="task-label">' + esc(t.task) + '</span>' +
-            '<span class="task-meta" id="rpt-task-meta-' + poId + '-' + t.id + '">' + t.updated_at + '</span>' +
-            '<button type="button" class="btn btn-sm btn-outline-danger rpt-task-del"' +
+            '<span class="task-meta" id="rpt-task-meta-' + poId + '-' + t.id + '">' + esc(t.updated_at) + '</span>' +
+            '<button type="button" class="btn btn-icon danger rpt-task-del"' +
                 ' data-po-id="' + poId + '" data-task-id="' + t.id + '" title="Remove">' +
-                '<i class="fa fa-minus"></i>' +
+                '<i class="fa fa-trash-o"></i>' +
             '</button>';
         list.appendChild(div);
 
@@ -764,7 +533,7 @@
         var inp = document.querySelector(".rpt-task-input-" + poId);
         if (inp) {
             inp.addEventListener("keydown", function (e) {
-                if (e.key === "Enter") { addTask(poId); }
+                if (e.key === "Enter") { e.preventDefault(); addTask(poId); }
             });
         }
     }
@@ -774,8 +543,10 @@
         var btn  = document.querySelector(".rpt-btn-add-task-" + poId);
         var text = inp.value.trim();
         if (!text) { inp.focus(); return; }
+        uiConfirm({ tone: "save", title: "Add this task?", text: text }).then(function (ok) {
+        if (!ok) return;
         btn.disabled  = true;
-        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+        btn.innerHTML = '<span class="spinner"></span>';
         fetch("/po/" + poId + "/tasks/", {
             method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
@@ -792,16 +563,27 @@
                 var badge = document.querySelector(".rpt-tasks-badge-" + poId);
                 if (badge) badge.textContent = parseInt(badge.textContent || 0) + 1;
                 updateRowBadge(poId, "tasks");
-            } else { alert(data.error || "Failed to add task."); }
+                uiToast("Task added.", "success");
+            } else { uiToast(data.error || "Failed to add the task.", "error"); }
         })
         .catch(function () {
             btn.disabled  = false;
             btn.innerHTML = '<i class="fa fa-plus"></i> Add';
-            alert("Network error.");
+            uiToast("Network error. The task wasn't added.", "error");
+        });
         });
     }
 
     function toggleTask(poId, taskId, divEl) {
+        var cbEl = divEl.querySelector(".rpt-task-cb");
+        var done = cbEl.checked;
+        uiConfirm({
+            tone: "edit",
+            title: done ? "Mark this task as done?" : "Reopen this task?",
+            confirmText: done ? "Yes, mark done" : "Yes, reopen",
+            text: divEl.querySelector(".task-label").textContent,
+        }).then(function (ok) {
+        if (!ok) { cbEl.checked = !done; return; }
         fetch("/po/" + poId + "/tasks/" + taskId + "/toggle/", {
             method: "POST", credentials: "same-origin",
             headers: { "X-CSRFToken": getCsrf() },
@@ -816,24 +598,20 @@
             } else {
                 var cb = divEl.querySelector(".rpt-task-cb");
                 if (cb) cb.checked = !cb.checked;
-                alert("Failed to update task.");
+                uiToast("Failed to update the task.", "error");
             }
         })
         .catch(function () {
             var cb = divEl.querySelector(".rpt-task-cb");
             if (cb) cb.checked = !cb.checked;
-            alert("Network error.");
+            uiToast("Network error. The task wasn't updated.", "error");
+        });
         });
     }
 
     function deleteTask(poId, taskId, divEl) {
-        Swal.fire({
-            title: "Remove this task?", icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#dc3545", cancelButtonColor: "#6c757d",
-            confirmButtonText: "Yes, remove", cancelButtonText: "Cancel",
-        }).then(function (r) {
-            if (!r.isConfirmed) return;
+        uiConfirm({ tone: "delete", title: "Remove this task?", text: divEl.querySelector(".task-label").textContent, confirmText: "Yes, remove" }).then(function (ok) {
+            if (!ok) return;
             fetch("/po/" + poId + "/tasks/" + taskId + "/delete/", {
                 method: "POST", credentials: "same-origin",
                 headers: { "X-CSRFToken": getCsrf() },
@@ -845,11 +623,12 @@
                     var badge = document.querySelector(".rpt-tasks-badge-" + poId);
                     var count = Math.max(0, parseInt(badge ? badge.textContent : 1) - 1);
                     if (badge) badge.textContent = count;
-                    if (count === 0) document.querySelector(".rpt-tasks-empty-" + poId).style.display = "block";
+                    if (count === 0) show(document.querySelector(".rpt-tasks-empty-" + poId), true);
                     updateRowBadge(poId, "tasks");
-                } else { alert("Failed to remove task."); }
+                    uiToast("Task removed.", "success");
+                } else { uiToast("Failed to remove the task.", "error"); }
             })
-            .catch(function () { alert("Network error."); });
+            .catch(function () { uiToast("Network error. The task wasn't removed.", "error"); });
         });
     }
 
@@ -857,24 +636,21 @@
     // UPDATE ROW ACTIVITY BADGE (live after add/delete)
     // =================================================================
     function updateRowBadge(poId, type) {
-        // Re-fetch counts and update the coloured badges in the main table row
-        fetch("/po/" + poId + "/notes/",  { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
-            var el = document.querySelector('#rpt-row-' + poId + ' .badge[title$="Note(s)"]');
-            if (el) {
-                el.textContent = d.notes.length + ' ';
-                el.className   = "badge " + (d.notes.length ? "badge-primary" : "badge-light border");
-                // prepend icon back
-                el.innerHTML   = '<i class="fa fa-sticky-note-o"></i> ' + d.notes.length;
-            }
-        }).catch(function(){});
-
-        fetch("/po/" + poId + "/tasks/",  { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
-            var el = document.querySelector('#rpt-row-' + poId + ' .badge[title$="Task(s)"]');
-            if (el) {
-                el.innerHTML = '<i class="fa fa-check-square-o"></i> ' + d.tasks.length;
-                el.className = "badge " + (d.tasks.length ? "badge-info" : "badge-light border");
-            }
-        }).catch(function(){});
+        // Re-fetch the count and refresh the activity badge in the main row
+        var key = type === "notes" ? "notes" : "tasks";
+        var on  = type === "notes" ? "badge-blue" : "badge-cyan";
+        fetch("/po/" + poId + "/" + key + "/", { credentials: "same-origin" })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                var el = document.querySelector("#rpt-row-" + poId + " .rpt-count-" + key);
+                if (!el) return;
+                var n = (d[key] || []).length;
+                el.querySelector("span").textContent = n;
+                el.classList.toggle(on, n > 0);
+                el.classList.toggle("badge-gray", n === 0);
+                el.classList.toggle("opacity-60", n === 0);
+            })
+            .catch(function () {});
     }
 
     // =================================================================
@@ -907,7 +683,7 @@
     }
 
     function toggleMic(key, inputEl, btnEl) {
-        if (!SR) { alert("Speech recognition not supported. Try Chrome or Edge."); return; }
+        if (!SR) { uiToast("Speech recognition isn't supported in this browser. Try Chrome or Edge.", "warning"); return; }
 
         if (mics[key]) { stopMic(key); return; }
 
@@ -932,7 +708,7 @@
             inputEl.value = existing + interim;
         };
         rec.onerror  = function (ev) {
-            if (ev.error === "not-allowed") alert("Microphone permission denied.");
+            if (ev.error === "not-allowed") uiToast("Microphone permission was denied.", "error");
             stopMic(key);
         };
         rec.onend    = function () { inputEl.value = existing; stopMic(key); };
@@ -941,5 +717,4 @@
 
 })();
 </script>
-
 {% endblock %}

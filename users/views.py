@@ -69,7 +69,7 @@ def user_reset_password(request, user_id):
         messages.success(request, "Password reset successfully!")
         return redirect("users:user_edit", user_id=user.id)
 
-    return render(request, "users/user_reset_password.html", {"user": user})
+    return render(request, "users/user_reset_password.html", {"selected_user": user})
 
 
 

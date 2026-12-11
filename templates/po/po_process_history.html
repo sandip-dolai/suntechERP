@@ -1,122 +1,101 @@
 {% extends "base/base.html" %}
 {% load po_extras %}
 
-{% block title %}Process History{% endblock %}
+{% block title %}Process History - {{ po.po_number }}{% endblock %}
+{% block breadcrumb %}Purchase Orders <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'po:po_process_list' po.id %}" class="hover:text-slate-700">{{ po.po_number }}</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">History</span>{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4>
-        Process History – {{ po.po_number }}
-    </h4>
-    <a href="{% url 'po:po_process_list' po.id %}" class="btn btn-secondary btn-sm">
-        ← Back to Processes
-    </a>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Process History · {{ po.po_number }}</h1>
+    <p class="page-subtitle">{{ po_process.department_process.department }} · {{ po_process.department_process.name }}</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'po:po_process_list' po.id %}" class="btn btn-secondary"><i class="fa fa-arrow-left"></i> Back to Processes</a>
+    <a href="{% url 'po:po_process_update' po_process.id %}" class="btn btn-primary"><i class="fa fa-pencil"></i> Update</a>
+  </div>
 </div>
 
-<div class="card mb-4">
-    <div class="card-header bg-secondary text-white">
-        <strong>
-            {{ po_process.department_process.department }} –
-            {{ po_process.department_process.name }}
-        </strong>
-    </div>
+<div class="grid grid-cols-1 gap-6 {% if has_item_tracking %}xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]{% endif %}">
 
-    <div class="card-body p-0">
-        <table class="table table-striped mb-0">
-            <thead>
-                <tr>
-                    <th style="width: 20%;">Status</th>
-                    <th>Remark</th>
-                    <th style="width: 20%;">Changed By</th>
-                    <th style="width: 20%;">Changed At</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for h in history %}
-                <!-- HISTORY ROW -->
-                <tr>
-                    <td>
-                        <span class="badge"
-                              style="background-color: {{ h.status.color_code }};
-                                     color: #fff;">
-                            {{ h.status.name }}
-                        </span>
-                    </td>
-                    <td>{{ h.remark|default:"—" }}</td>
-                    <td>{{ h.changed_by|default:"—" }}</td>
-                    <td>{{ h.changed_at|date:"d M Y, h:i A" }}</td>
-                </tr>
-
-                {% empty %}
-                <tr>
-                    <td colspan="4" class="text-center text-muted">
-                        No history available.
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+  <!-- Status timeline -->
+  <div class="card {% if not has_item_tracking %}mx-auto w-full max-w-3xl{% endif %}">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Status changes</h2>
+        <p class="card-subtitle">{{ history|length }} entr{{ history|length|pluralize:"y,ies" }}, newest first</p>
+      </div>
     </div>
+    <div class="card-body">
+      {% if history %}
+      <ol class="relative ml-2 border-l border-slate-200">
+        {% for h in history %}
+        <li class="relative mb-6 pl-6 last:mb-0">
+          <span class="absolute -left-[7px] top-1 size-3.5 rounded-full ring-4 ring-white" style="background-color: {{ h.status.color_code|default:'#94a3b8' }};"></span>
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {% include "components/status_badge.html" with status=h.status %}
+            <span class="text-xs text-slate-500">{{ h.changed_at|date:"d M Y, h:i A" }}</span>
+          </div>
+          {% if h.remark %}<p class="mt-1.5 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-700">{{ h.remark }}</p>{% endif %}
+          <p class="mt-1 text-xs text-slate-500"><i class="fa fa-user-o"></i> {{ h.changed_by|default:"—" }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <div class="empty-state py-8">
+        <div class="empty-state-icon"><i class="fa fa-history"></i></div>
+        <p class="empty-state-title">No history yet</p>
+        <p class="empty-state-text">Status changes will appear here.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if has_item_tracking %}
+  <!-- Item statuses -->
+  <div class="card self-start">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Item statuses</h2>
+        <p class="card-subtitle">Current status of each PO item in this process</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table-ui table-compact min-w-[720px]">
+        <thead>
+          <tr>
+            <th class="w-10 text-center">#</th>
+            <th>Code</th>
+            <th>Material Description</th>
+            <th class="text-right">Qty</th>
+            <th>UOM</th>
+            <th>Status</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item_status in item_statuses %}
+          <tr>
+            <td class="text-center text-slate-400">{{ forloop.counter }}</td>
+            <td class="text-xs text-slate-500">{{ item_status.po_item.material_code|default:"—" }}</td>
+            <td class="text-[13px]">{{ item_status.po_item.material_description }}</td>
+            <td class="text-right tabular-nums">{{ item_status.po_item.quantity_value|floatformat:2 }}</td>
+            <td>{{ item_status.po_item.uom }}</td>
+            <td>{% include "components/status_badge.html" with status=item_status.status %}</td>
+            <td>
+              <p class="text-[13px] text-slate-700">{{ item_status.updated_by|default:"—" }}</p>
+              <p class="text-xs text-slate-500">{{ item_status.updated_at|date:"d M Y, h:i A" }}</p>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7"><div class="empty-state py-8"><p class="empty-state-text">No item statuses recorded yet.</p></div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
 </div>
-
-<!-- 👇 ITEM STATUSES SECTION (only for has_item_tracking processes) -->
-{% if has_item_tracking %}
-<div class="card">
-    <div class="card-header bg-light">
-        <strong>Item Statuses</strong>
-        <small class="text-muted ms-2">
-            Current status of each PO item in this process
-        </small>
-    </div>
-
-    <div class="card-body p-0">
-        <table class="table table-bordered table-sm mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>#</th>
-                    <th>Material Code</th>
-                    <th>Material Description</th>
-                    <th class="text-center">Qty</th>
-                    <th class="text-center">UOM</th>
-                    <th class="text-center">Status</th>
-                    <th class="text-center">Updated By</th>
-                    <th class="text-center">Updated At</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item_status in item_statuses %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ item_status.po_item.material_code|default:"—" }}</td>
-                    <td>{{ item_status.po_item.material_description }}</td>
-                    <td class="text-center">
-                        {{ item_status.po_item.quantity_value|floatformat:2 }}
-                    </td>
-                    <td class="text-center">{{ item_status.po_item.uom }}</td>
-                    <td class="text-center">
-                        <span class="badge"
-                              style="background-color: {{ item_status.status.color_code }}; color:#fff;">
-                            {{ item_status.status.name }}
-                        </span>
-                    </td>
-                    <td class="text-center">
-                        {{ item_status.updated_by|default:"—" }}
-                    </td>
-                    <td class="text-center">
-                        {{ item_status.updated_at|date:"d M Y, h:i A" }}
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="8" class="text-center text-muted">
-                        No item statuses recorded yet.
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% endif %}
-
 {% endblock %}

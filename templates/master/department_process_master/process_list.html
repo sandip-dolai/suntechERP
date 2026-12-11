@@ -1,105 +1,86 @@
 {% extends 'base/base.html' %}
-{% load static %}
 
 {% block title %}Department Process Master - Suntech ERP{% endblock %}
+{% block breadcrumb %}Masters <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Department Processes</span>{% endblock %}
 
 {% block content %}
-
-<!-- ================= HEADER ================= -->
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <div>
-        <h2 class="mb-0">Department Process Master</h2>
-        <small class="text-muted">
-            Total Processes: {{ page_obj.paginator.count }}
-        </small>
-    </div>
-
-    <div class="d-flex align-items-center gap-2">
-        {% if is_admin %}
-        <a href="{% url 'master:department_process_create' %}"
-           class="btn btn-primary">
-            <i class="fa fa-plus"></i> Add Process
-        </a>
-        {% endif %}
-
-        {% if is_admin %}
-        <a href="{% url 'master:department_process_reorder' %}"
-           class="btn btn-outline-secondary">
-            <i class="fa fa-sort"></i> Arrange Order
-        </a>
-        {% endif %}
-    </div>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Department Process Master</h1>
+    <p class="page-subtitle">{{ page_obj.paginator.count }} process{{ page_obj.paginator.count|pluralize:"es" }} · run in sequence order for every PO</p>
+  </div>
+  {% if is_admin %}
+  <div class="page-actions">
+    <a href="{% url 'master:department_process_reorder' %}" class="btn btn-secondary"><i class="fa fa-sort"></i> Arrange Order</a>
+    <a href="{% url 'master:department_process_create' %}" class="btn btn-primary"><i class="fa fa-plus"></i> Add Process</a>
+  </div>
+  {% endif %}
 </div>
 
-<!-- ================= SEARCH ================= -->
-{% include "components/search_box.html" %}
+<div class="card">
+  <div class="card-header">
+    {% include "components/search_box.html" %}
+    {% if q %}<span class="text-[13px] text-slate-500">Results for “<span class="font-medium text-slate-700">{{ q }}</span>”</span>{% endif %}
+  </div>
 
-<!-- ================= TABLE ================= -->
-<table class="table table-hover table-bordered">
-    <thead class="table-primary">
+  <div class="table-wrap">
+    <table class="table-ui table-hover">
+      <thead>
         <tr>
-            <th style="width: 80px;">Seq</th>
-            <th>Department</th>
-            <th>Process Name</th>
-            <th class="text-center">Item Tracking</th>
-            <th class="text-center">Excludes Completion</th>
-            <th class="text-center">Status</th>
-            <th class="text-center">Actions</th>
+          <th class="w-20 text-center">Seq</th>
+          <th>Department</th>
+          <th>Process Name</th>
+          <th class="text-center">Item Tracking</th>
+          <th class="text-center">PO Completion</th>
+          <th class="text-center">Status</th>
+          {% if is_admin %}<th class="w-20 text-right">Actions</th>{% endif %}
         </tr>
-    </thead>
-    <tbody>
-
+      </thead>
+      <tbody>
         {% for process in page_obj %}
-        <tr>
-            <td class="text-center">
-                <strong>{{ process.sequence }}</strong>
-            </td>
-
-            <td><strong>{{ process.department }}</strong></td>
-            <td>{{ process.name }}</td>
-            <td class="text-center">
-                {% if process.has_item_tracking %}
-                    <span class="badge bg-primary">Yes</span>
-                {% else %}
-                    <span class="badge bg-secondary">No</span>
-                {% endif %}
-            </td>
-
-            <td class="text-center">
-                {% if process.excludes_from_completion %}
-                    <span class="badge bg-warning text-dark">Excluded</span>
-                {% else %}
-                    <span class="badge bg-secondary">No</span>
-                {% endif %}
-            </td>
-            <td class="text-center">
-                {% if process.is_active %}
-                    <span class="badge bg-success">Active</span>
-                {% else %}
-                    <span class="badge bg-secondary">Inactive</span>
-                {% endif %}
-            </td>
-            <td class="text-center">
-                {% if is_admin %}
-                <a href="{% url 'master:department_process_edit' process.pk %}"
-                   class="btn btn-sm btn-primary">
-                    <i class="fa fa-edit"></i>
-                </a>
-                {% endif %}
-            </td>
+        <tr class="{% if not process.is_active %}bg-slate-50/60 text-slate-400{% endif %}">
+          <td class="text-center">
+            <span class="inline-flex size-7 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">{{ process.sequence }}</span>
+          </td>
+          <td><span class="badge badge-gray">{{ process.department }}</span></td>
+          <td class="font-medium text-slate-800">{{ process.name }}</td>
+          <td class="text-center">
+            {% if process.has_item_tracking %}<span class="badge badge-blue"><i class="fa fa-check"></i> Per item</span>{% else %}<span class="text-slate-400">—</span>{% endif %}
+          </td>
+          <td class="text-center">
+            {% if process.excludes_from_completion %}<span class="badge badge-amber">Excluded</span>{% else %}<span class="badge badge-gray">Counted</span>{% endif %}
+          </td>
+          <td class="text-center">
+            {% if process.is_active %}<span class="badge badge-dot badge-green">Active</span>{% else %}<span class="badge badge-dot badge-gray">Inactive</span>{% endif %}
+          </td>
+          {% if is_admin %}
+          <td>
+            <div class="flex justify-end">
+              <a href="{% url 'master:department_process_edit' process.pk %}" class="btn btn-icon" title="Edit process" aria-label="Edit {{ process.name }}"><i class="fa fa-pencil"></i></a>
+            </div>
+          </td>
+          {% endif %}
         </tr>
         {% empty %}
         <tr>
-            <td colspan="5" class="text-center text-muted">
-                No department processes found.
-            </td>
+          <td colspan="7">
+            <div class="empty-state">
+              <div class="empty-state-icon"><i class="fa fa-cogs"></i></div>
+              {% if q %}
+                <p class="empty-state-title">No processes match “{{ q }}”</p>
+                <p class="empty-state-text">Try a department or process name.</p>
+              {% else %}
+                <p class="empty-state-title">No department processes yet</p>
+                {% if is_admin %}<a href="{% url 'master:department_process_create' %}" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Add Process</a>{% endif %}
+              {% endif %}
+            </div>
+          </td>
         </tr>
         {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
-    </tbody>
-</table>
-
-<!-- ================= PAGINATION ================= -->
-{% include "components/pagination.html" %}
-
+  {% include "components/pagination.html" %}
+</div>
 {% endblock %}

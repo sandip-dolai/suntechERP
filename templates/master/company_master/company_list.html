@@ -1,141 +1,104 @@
 {% extends 'base/base.html' %}
-{% load static %}
 
 {% block title %}Company Master - Suntech ERP{% endblock %}
+{% block breadcrumb %}Masters <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Companies</span>{% endblock %}
 
 {% block content %}
-
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <div>
-        <h2 class="mb-0">Company Master</h2>
-        <small class="text-muted">Total Companies: {{ page_obj.paginator.count }}</small>
-    </div>
-    {% if is_admin %}
-    <a href="{% url 'master:company_create' %}" class="btn btn-primary">
-        <i class="fa fa-plus"></i> Add Company
-    </a>
-    {% endif %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Company Master</h1>
+    <p class="page-subtitle">{{ page_obj.paginator.count }} compan{{ page_obj.paginator.count|pluralize:"y,ies" }} · customers that purchase orders are raised for</p>
+  </div>
+  {% if is_admin %}
+  <div class="page-actions">
+    <a href="{% url 'master:company_create' %}" class="btn btn-primary"><i class="fa fa-plus"></i> Add Company</a>
+  </div>
+  {% endif %}
 </div>
 
-<!-- ================= MESSAGES via SweetAlert ================= -->
-{% if messages %}
-{% for message in messages %}
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    Swal.fire({
-        icon: "{% if message.tags == 'success' %}success{% elif message.tags == 'error' %}error{% else %}info{% endif %}",
-        title: "{% if message.tags == 'success' %}Done!{% elif message.tags == 'error' %}Error{% else %}Notice{% endif %}",
-        text: "{{ message }}",
-        timer: 10000,
-        timerProgressBar: true,
-        showConfirmButton: true,
-        confirmButtonText: "OK",
-    });
-});
-</script>
-{% endfor %}
-{% endif %}
+<div class="card">
+  <div class="card-header">
+    {% include "components/search_box.html" %}
+    {% if q %}<span class="text-[13px] text-slate-500">Results for “<span class="font-medium text-slate-700">{{ q }}</span>”</span>{% endif %}
+  </div>
 
-{% include "components/search_box.html" %}
-
-<table class="table table-hover table-bordered">
-    <thead class="table-primary">
+  <div class="table-wrap">
+    <table class="table-ui table-hover">
+      <thead>
         <tr>
-            <th>Code</th>
-            <th>Code 2</th>
-            <th>Name</th>
-            <th>Contact Person</th>
-            <th>Phone</th>
-            <th>Email</th>
-            <th class="text-center" style="width:80px;">POs</th>
-            <th class="text-center" style="width:100px;">Actions</th>
+          <th>Code</th>
+          <th>Code 2</th>
+          <th>Name</th>
+          <th>Contact Person</th>
+          <th>Phone</th>
+          <th>Email</th>
+          <th class="text-center">POs</th>
+          {% if is_admin %}<th class="w-28 text-right">Actions</th>{% endif %}
         </tr>
-    </thead>
-    <tbody>
+      </thead>
+      <tbody>
         {% for company in page_obj %}
         <tr>
-            <td><strong>{{ company.code }}</strong></td>
-            <td><strong>{{ company.code2 }}</strong></td>
-            <td>{{ company.name }}</td>
-            <td>{{ company.contact_person|default:"—" }}</td>
-            <td>{{ company.phone|default:"—" }}</td>
-            <td>{{ company.email|default:"—" }}</td>
-
-            <!-- PO count badge -->
-            <td class="text-center">
-                {% if company.po_count > 0 %}
-                <span class="badge badge-info">{{ company.po_count }}</span>
-                {% else %}
-                <span class="text-muted small">—</span>
-                {% endif %}
-            </td>
-
-            <td class="text-center">
-                {% if is_admin %}
-                <a href="{% url 'master:company_edit' company.pk %}"
-                   class="btn btn-sm btn-primary"
-                   title="Edit">
-                    <i class="fa fa-edit"></i>
-                </a>
-
-                {% if company.po_count > 0 %}
-                <!-- Locked — POs exist for this company -->
-                <button type="button"
-                        class="btn btn-sm btn-secondary"
-                        disabled
-                        title="Cannot delete — {{ company.po_count }} PO{{ company.po_count|pluralize }} exist for this company">
-                    <i class="fa fa-lock"></i>
-                </button>
-                {% else %}
-                <!-- Delete — safe to delete -->
-                <form method="post"
-                      action="{% url 'master:company_delete' company.pk %}"
-                      class="d-inline swal-delete-form"
-                      data-name="{{ company.name }}">
-                    {% csrf_token %}
-                    <button type="button"
-                            class="btn btn-sm btn-danger swal-delete-btn"
-                            title="Delete">
-                        <i class="fa fa-trash"></i>
-                    </button>
+          <td><span class="font-semibold text-slate-900">{{ company.code }}</span></td>
+          <td><span class="font-mono text-[13px] text-slate-600">{{ company.code2 }}</span></td>
+          <td class="font-medium text-slate-800">{{ company.name }}</td>
+          <td>{{ company.contact_person|default:"—" }}</td>
+          <td class="whitespace-nowrap">{{ company.phone|default:"—" }}</td>
+          <td>{% if company.email %}<a href="mailto:{{ company.email }}" class="text-blue-600 hover:underline">{{ company.email }}</a>{% else %}—{% endif %}</td>
+          <td class="text-center">
+            {% if company.po_count > 0 %}
+              <span class="badge badge-blue">{{ company.po_count }}</span>
+            {% else %}
+              <span class="text-slate-400">—</span>
+            {% endif %}
+          </td>
+          {% if is_admin %}
+          <td>
+            <div class="flex items-center justify-end gap-1">
+              <a href="{% url 'master:company_edit' company.pk %}" class="btn btn-icon" title="Edit company" aria-label="Edit {{ company.name }}">
+                <i class="fa fa-pencil"></i>
+              </a>
+              {% if company.po_count > 0 %}
+                <span class="btn btn-icon cursor-not-allowed opacity-60"
+                      title="Can't delete: {{ company.po_count }} PO{{ company.po_count|pluralize }} exist for this company">
+                  <i class="fa fa-lock"></i>
+                </span>
+              {% else %}
+                <form method="post" action="{% url 'master:company_delete' company.pk %}"
+                      data-confirm="delete"
+                      data-confirm-title="Delete {{ company.name }}?"
+                      data-confirm-text="This company will be permanently deleted. This can't be undone.">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-icon danger" title="Delete company" aria-label="Delete {{ company.name }}">
+                    <i class="fa fa-trash"></i>
+                  </button>
                 </form>
-                {% endif %}
-
-                {% endif %}
-            </td>
+              {% endif %}
+            </div>
+          </td>
+          {% endif %}
         </tr>
         {% empty %}
         <tr>
-            <td colspan="8" class="text-center text-muted">No companies found.</td>
+          <td colspan="8">
+            <div class="empty-state">
+              <div class="empty-state-icon"><i class="fa fa-building-o"></i></div>
+              {% if q %}
+                <p class="empty-state-title">No companies match “{{ q }}”</p>
+                <p class="empty-state-text">Try a different code or name.</p>
+              {% else %}
+                <p class="empty-state-title">No companies yet</p>
+                <p class="empty-state-text">Add a company to start creating purchase orders for it.</p>
+                {% if is_admin %}<a href="{% url 'master:company_create' %}" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Add Company</a>{% endif %}
+              {% endif %}
+            </div>
+          </td>
         </tr>
         {% endfor %}
-    </tbody>
-</table>
+      </tbody>
+    </table>
+  </div>
 
-{% include "components/pagination.html" %}
-
-{% endblock %}
-
-{% block extra_js %}
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".swal-delete-btn").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-            var form = btn.closest(".swal-delete-form");
-            var name = form.getAttribute("data-name");
-            Swal.fire({
-                title: "Delete '" + name + "'?",
-                html: "This will permanently delete this company.<br><small class='text-muted'>This cannot be undone.</small>",
-                icon: "warning",
-                showCancelButton: true,
-                confirmButtonColor: "#dc3545",
-                cancelButtonColor: "#6c757d",
-                confirmButtonText: '<i class="fa fa-trash"></i> Yes, Delete',
-                cancelButtonText: "Cancel",
-                reverseButtons: true,
-            }).then(function (r) { if (r.isConfirmed) form.submit(); });
-        });
-    });
-});
-</script>
+  {% include "components/pagination.html" %}
+</div>
 {% endblock %}

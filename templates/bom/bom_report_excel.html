@@ -64,10 +64,10 @@
 
     <!-- ════════════ TITLE ════════════ -->
     <tr class="title-row">
-        <td colspan="9">BOM REPORT — Suntech ERP</td>
+        <td colspan="18">BOM REPORT — Suntech ERP</td>
     </tr>
 
-    <tr><td colspan="9" style="height:6px;"></td></tr>
+    <tr><td colspan="18" style="height:6px;"></td></tr>
 
     {% for bom in boms %}
 
@@ -76,17 +76,25 @@
         <td colspan="3">BOM No: {{ bom.bom_no }}</td>
         <td colspan="2">Date: {{ bom.bom_date }}</td>
         <td colspan="2">PO: {{ bom.po.po_number }} / OA: {{ bom.po.oa_number }}</td>
-        <td colspan="2">Created By: {{ bom.created_by|default:"—" }}</td>
+        <td colspan="11">Created By: {{ bom.created_by|default:"—" }}</td>
     </tr>
 
     <!-- ════ COLUMN HEADERS ════ -->
     <tr class="col-header-row">
         <th style="width:35px;">#</th>
-        <th style="width:150px;">PO Item</th>
-        <th>Item / Component</th>
-        <th style="width:120px;">Size</th>
-        <th style="width:90px;">Quantity</th>
+        <th>Type</th>
+        <th>Item Name</th>
+        <th>OD (mm)</th>
+        <th>ID (mm)</th>
+        <th>Length (mm)</th>
+        <th>Width (mm)</th>
+        <th>Thickness (mm)</th>
+        <th>Density (g/cm³)</th>
+        <th>Weight (kg)</th>
+        <th>Qty</th>
         <th>Material</th>
+        <th>Finished Size</th>
+        <th>Raw Material Size</th>
         <th>Remarks</th>
         <!-- BOM-level info repeated for easy filtering in Excel -->
         <th>BOM No</th>
@@ -100,11 +108,19 @@
         {% for item in items %}
         <tr class="data-row">
             <td style="text-align:center;">{{ forloop.counter }}</td>
-            <td>{{ item.po_item.material_code|default:"—" }} | {{ item.po_item.material_description|truncatechars:50 }}</td>
+            <td>{{ item.get_item_type_display }}</td>
             <td>{{ item.item }}</td>
-            <td style="text-align:center;">{{ item.size|default:"" }}</td>
+            <td style="text-align:center;">{{ item.outer_dia|default_if_none:"" }}</td>
+            <td style="text-align:center;">{{ item.inner_dia|default_if_none:"" }}</td>
+            <td style="text-align:center;">{{ item.length|default_if_none:"" }}</td>
+            <td style="text-align:center;">{{ item.width|default_if_none:"" }}</td>
+            <td style="text-align:center;">{{ item.thickness|default_if_none:"" }}</td>
+            <td style="text-align:center;">{{ item.density|default_if_none:"" }}</td>
+            <td style="text-align:center;">{{ item.weight|default_if_none:"" }}</td>
             <td style="text-align:center;">{{ item.quantity }}</td>
             <td>{{ item.material }}</td>
+            <td>{{ item.finished_size|default:"" }}</td>
+            <td>{{ item.raw_material_size|default:"" }}</td>
             <td>{{ item.remarks|default:"" }}</td>
             <td>{{ bom.bom_no }}</td>
             <td>{{ bom.po.po_number }}</td>
@@ -114,17 +130,17 @@
     {% else %}
         <tr class="no-items-row">
             <td style="text-align:center;">—</td>
-            <td colspan="9" style="text-align:center;">No items in this BOM.</td>
+            <td colspan="17" style="text-align:center;">No items in this BOM.</td>
         </tr>
     {% endif %}
     {% endwith %}
 
     <!-- spacer between BOMs -->
-    <tr class="spacer-row"><td colspan="9"></td></tr>
+    <tr class="spacer-row"><td colspan="18"></td></tr>
 
     {% empty %}
     <tr>
-        <td colspan="9"
+        <td colspan="18"
             style="text-align:center; padding:10px; color:#888; font-style:italic;">
             No BOMs found for the selected filters.
         </td>

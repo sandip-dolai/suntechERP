@@ -125,12 +125,11 @@
     <!-- ─────────────────────────────────────────
          SECTION 1 — NOTES
     ───────────────────────────────────────── -->
+    {% with notes=po.notes.all %}
+    {% if notes %}
     <tr class="section-header">
         <td colspan="6"><i>Notes</i></td>
     </tr>
-
-    {% with notes=po.notes.all %}
-    {% if notes %}
     <tr class="col-header">
         <th style="width:35px;">#</th>
         <th style="width:160px;">Created By</th>
@@ -145,22 +144,17 @@
         <td colspan="3" style="white-space:pre-wrap;">{{ note.note }}</td>
     </tr>
     {% endfor %}
-    {% else %}
-    <tr class="empty-row">
-        <td colspan="6">No notes for this PO.</td>
-    </tr>
     {% endif %}
     {% endwith %}
 
     <!-- ─────────────────────────────────────────
          SECTION 2 — TASKS
     ───────────────────────────────────────── -->
+    {% with tasks=po.tasks.all %}
+    {% if tasks %}
     <tr class="section-header">
         <td colspan="6"><i>Tasks</i></td>
     </tr>
-
-    {% with tasks=po.tasks.all %}
-    {% if tasks %}
     <tr class="col-header">
         <th style="width:35px;">#</th>
         <th style="width:300px;" colspan="2">Task</th>
@@ -184,22 +178,17 @@
         <td>{{ task.updated_at|date:"d M Y, h:i A" }}</td>
     </tr>
     {% endfor %}
-    {% else %}
-    <tr class="empty-row">
-        <td colspan="6">No tasks for this PO.</td>
-    </tr>
     {% endif %}
     {% endwith %}
 
     <!-- ─────────────────────────────────────────
          SECTION 3 — ITEM COMMENTS
     ───────────────────────────────────────── -->
+    {% with comments=po.filled_comments %}
+    {% if comments %}
     <tr class="section-header">
         <td colspan="6"><i>Item Comments</i></td>
     </tr>
-
-    {% with comments=po.comments.all %}
-    {% if comments %}
     <tr class="col-header">
         <th style="width:35px;">#</th>
         <th style="width:120px;">Material Code</th>
@@ -209,21 +198,15 @@
         <th style="width:140px;">Last Updated</th>
     </tr>
     {% for c in comments %}
-    {% if c.po_item %}
     <tr class="data-row">
         <td style="text-align:center;">{{ forloop.counter }}</td>
         <td>{{ c.po_item.material_code|default:"—" }}</td>
         <td>{{ c.po_item.material_description }}</td>
-        <td style="white-space:pre-wrap;">{{ c.comment|default:"—" }}</td>
+        <td style="white-space:pre-wrap;">{{ c.comment }}</td>
         <td>{{ c.commented_by.get_full_name|default:"—" }}</td>
         <td>{{ c.updated_at|date:"d M Y, h:i A" }}</td>
     </tr>
-    {% endif %}
     {% endfor %}
-    {% else %}
-    <tr class="empty-row">
-        <td colspan="6">No item comments for this PO.</td>
-    </tr>
     {% endif %}
     {% endwith %}
 
@@ -234,7 +217,7 @@
     <tr>
         <td colspan="6"
             style="text-align:center; padding:14px; color:#888; font-style:italic;">
-            No purchase orders found for the selected filters.
+            No purchase orders with notes, tasks or comments for the selected filters.
         </td>
     </tr>
     {% endfor %}

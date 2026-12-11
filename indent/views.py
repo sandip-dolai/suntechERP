@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 
 from .models import Indent, IndentItem, IndentSubItem
-from .forms import IndentForm, IndentItemFormSet
+from .forms import IndentForm, IndentItemFormSet, indent_processes
 from po.models import PurchaseOrder, POProcess, PurchaseOrderItem
 from bom.models import BOM, BOMItem
 
@@ -218,14 +218,7 @@ def indent_delete(request, pk):
 # ======================================================
 @login_required
 def ajax_load_po_processes(request):
-    po_id = request.GET.get("po_id")
-
-    processes = POProcess.objects.filter(
-        purchase_order_id=po_id,
-        department_process__code__isnull=False,
-        department_process__code__gt="",
-        department_process__department="Production",
-    ).select_related("department_process")
+    processes = indent_processes(request.GET.get("po_id"))
 
     data = [{"id": p.id, "name": p.department_process.name} for p in processes]
 
@@ -268,31 +261,28 @@ def ajax_load_boms_for_po(request):
 
 
 # ======================================================
-# AJAX — Load BOM Items for a BOM filtered by PO Item
+# AJAX — Load BOM Items for a BOM
 # ======================================================
 @login_required
 def ajax_load_bom_items(request):
     bom_id = request.GET.get("bom_id", "").strip()
-    po_item_id = request.GET.get("po_item_id", "").strip()
 
-    if not bom_id:
+    if not bom_id.isdigit():
         return JsonResponse([], safe=False)
 
-    qs = BOMItem.objects.filter(bom_id=bom_id).select_related("po_item")
-
-    if po_item_id:
-        qs = qs.filter(po_item_id=po_item_id)
+    # BOM lines belong to the BOM (and so to its PO), not to a single PO item,
+    # so every line of the chosen BOM is offered.
+    qs = BOMItem.objects.filter(bom_id=bom_id)
 
     data = [
         {
             "id": item.id,
             "item": item.item,
-            "size": item.size,
+            # Indent sub-items still have a single "size" — use the size to buy
+            "size": item.raw_material_size or item.finished_size,
             "quantity": str(item.quantity),
             "material": item.material,
             "remarks": item.remarks,
-            "po_item_id": item.po_item_id,
-            "po_item_label": f"{item.po_item.material_code or '—'} | {item.po_item.material_description[:50]}",
         }
         for item in qs
     ]

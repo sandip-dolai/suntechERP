@@ -1,74 +1,60 @@
 {% extends 'base/base.html' %}
-{% load widget_tweaks %}
 
 {% block title %}Edit User - Suntech ERP{% endblock %}
+{% block breadcrumb %}Users <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <a href="{% url 'users:user_list' %}" class="hover:text-slate-700">Manage</a> <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Edit</span>{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-9">
-
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">Edit User: {{ selected_user.username }}</h4>
-                </div>
-
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Username</label>
-                                {{ form.username|add_class:"form-control" }}
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Email</label>
-                                {{ form.email|add_class:"form-control" }}
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">First Name</label>
-                                {{ form.first_name|add_class:"form-control" }}
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Last Name</label>
-                                {{ form.last_name|add_class:"form-control" }}
-                            </div>
-
-                            <div class="col-md-6 ">
-                                <label class="form-label">Department</label>
-                                {{ form.department|add_class:"form-control" }}
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label d-block">Active Status</label>
-                                <div class="form-check">
-                                    {{ form.is_active|add_class:"form-check-input" }}
-                                    <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
-                                        {{ form.is_active.label }}
-                                    </label>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        <div class="d-flex justify-content-end mt-4">
-                            <button type="submit" class="btn btn-primary px-4 mr-2">Update</button>
-                            <a href="{% url 'users:user_reset_password' selected_user.id %}" class="btn btn-danger px-4 mr-2">
-                                Reset Password
-                            </a>
-                            <a href="{% url 'users:user_list' %}" class="btn btn-secondary px-4">Cancel</a>
-                        </div>
-
-
-                    </form>
-                </div>
-
-            </div>
-
-        </div>
+<div class="page-header">
+  <div class="flex items-center gap-3">
+    <span class="avatar size-11 text-sm">{% if selected_user.first_name %}{{ selected_user.first_name|slice:":1" }}{{ selected_user.last_name|slice:":1" }}{% else %}{{ selected_user.username|slice:":2" }}{% endif %}</span>
+    <div>
+      <h1 class="page-title">Edit User: {{ selected_user.username }}</h1>
+      <p class="page-subtitle">{% firstof selected_user.get_full_name "No name set" %}{% if selected_user.department %} · {{ selected_user.department }}{% endif %}</p>
     </div>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'users:user_reset_password' selected_user.id %}" class="btn btn-secondary"><i class="fa fa-key"></i> Reset Password</a>
+  </div>
 </div>
+
+<form method="post" novalidate class="mx-auto max-w-4xl"
+      data-confirm="edit" data-confirm-title="Update {{ selected_user.username }}?" data-confirm-text="The user's details and access will be saved.">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error mb-5"><i class="fa fa-exclamation-circle mt-0.5"></i><div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Account</h2>
+        <p class="card-subtitle">Sign-in name, access and status.</p>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-2">
+      {% include "components/form_field.html" with field=form.username help="-" %}
+      {% include "components/form_field.html" with field=form.department %}
+      {% include "components/form_check.html" with field=form.is_active label="Active" help="Inactive users can't sign in." wrap="md:col-span-2" %}
+    </div>
+  </div>
+
+  <div class="card mt-6">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Profile</h2>
+      </div>
+    </div>
+    <div class="card-body grid grid-cols-1 gap-5 md:grid-cols-2">
+      {% include "components/form_field.html" with field=form.first_name %}
+      {% include "components/form_field.html" with field=form.last_name %}
+      {% include "components/form_field.html" with field=form.email wrap="md:col-span-2" %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a href="{% url 'users:user_list' %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fa fa-check"></i> Update User</button>
+  </div>
+</form>
 {% endblock %}

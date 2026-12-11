@@ -257,11 +257,15 @@
         <thead>
             <tr>
                 <th style="width:40px;">#</th>
-                <th style="width:160px;">PO Item</th>
-                <th>Item</th>
-                <th style="width:110px;">Size</th>
-                <th style="width:80px;">Quantity</th>
+                <th style="width:50px;">Type</th>
+                <th>Item Name</th>
+                <th>Dimensions (mm)</th>
+                <th style="width:60px;">Density</th>
+                <th style="width:70px;">Weight (kg)</th>
+                <th style="width:45px;">Qty</th>
                 <th>Material</th>
+                <th>Finished Size</th>
+                <th>Raw Material Size</th>
                 <th>Remarks</th>
             </tr>
         </thead>
@@ -269,19 +273,20 @@
             {% for item in items %}
             <tr>
                 <td class="center">{{ forloop.counter }}</td>
-                <td>
-                    <span style="font-size:11px;color:#555;">{{ item.po_item.material_code|default:"—" }}</span><br>
-                    {{ item.po_item.material_description|truncatechars:50 }}
-                </td>
+                <td>{{ item.get_item_type_display|default:"—" }}</td>
                 <td>{{ item.item }}</td>
-                <td>{{ item.size|default:"—" }}</td>
-                <td>{{ item.quantity }}</td>
+                <td>{{ item.dimensions_display|default:"—" }}</td>
+                <td class="center">{{ item.density|default_if_none:"—" }}</td>
+                <td class="center">{{ item.weight|default_if_none:"—" }}</td>
+                <td class="center">{{ item.quantity }}</td>
                 <td>{{ item.material }}</td>
+                <td>{{ item.finished_size|default:"—" }}</td>
+                <td>{{ item.raw_material_size|default:"—" }}</td>
                 <td>{{ item.remarks|default:"—" }}</td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="7" style="text-align:center; color:#888; padding: 16px;">
+                <td colspan="11" style="text-align:center; color:#888; padding: 16px;">
                     No items in this BOM.
                 </td>
             </tr>

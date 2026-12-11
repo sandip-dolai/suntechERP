@@ -7,12 +7,12 @@ from django.contrib.auth.hashers import make_password
 class LoginForm(AuthenticationForm):
     username = forms.CharField(
         widget=forms.TextInput(
-            attrs={"class": "form-control", "placeholder": "Username"}
+            attrs={"class": "input py-2.5 pl-10", "placeholder": "Username", "autofocus": True}
         )
     )
     password = forms.CharField(
         widget=forms.PasswordInput(
-            attrs={"class": "form-control", "placeholder": "Password"}
+            attrs={"class": "input py-2.5 pl-10", "placeholder": "Password"}
         )
     )
 

@@ -1,145 +1,89 @@
 {% extends "base/base.html" %}
+
+{% block title %}Indent Report - Suntech ERP{% endblock %}
+{% block breadcrumb %}Indent <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Indent Report</span>{% endblock %}
+
 {% block content %}
-
-<div class="container-fluid">
-
-    <!-- ================= HEADER ================= -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">Indent Report</h4>
-        <a href="{% url 'indent:indent_report_excel' %}?{{ request.GET.urlencode }}"
-           class="btn btn-success btn-sm">
-            <i class="fa fa-file-excel-o"></i> Export Excel
-        </a>
-    </div>
-
-    <!-- ================= FILTERS ================= -->
-    <form method="get" class="card mb-3">
-        <div class="card-body">
-            <div class="row g-2 align-items-end">
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1">From Date</label>
-                    <input type="date"
-                           name="date_from"
-                           value="{{ filters.date_from }}"
-                           class="form-control form-control-sm">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1">To Date</label>
-                    <input type="date"
-                           name="date_to"
-                           value="{{ filters.date_to }}"
-                           class="form-control form-control-sm">
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label mb-1">PO Number</label>
-                    <select name="purchase_order"
-                            class="form-control select2-filter"
-                            style="width:100%;">
-                        <option value="">— All POs —</option>
-                        {% for po in purchase_orders %}
-                            <option value="{{ po.id }}"
-                                {% if filters.purchase_order|stringformat:"s" == po.id|stringformat:"s" %}selected{% endif %}>
-                                {{ po.po_number }} / {{ po.oa_number }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1">Indent No</label>
-                    <input type="text"
-                           name="indent_no"
-                           value="{{ filters.indent_no }}"
-                           class="form-control form-control-sm"
-                           placeholder="e.g. IND/OA-001/RAW/0001">
-                </div>
-
-                <div class="col-md-auto">
-                    <button class="btn btn-primary btn-sm">
-                        <i class="fa fa-search"></i> Apply
-                    </button>
-                    <a href="{% url 'indent:indent_report' %}" class="btn btn-secondary btn-sm">
-                        <i class="fa fa-refresh"></i> Reset
-                    </a>
-                </div>
-
-            </div>
-        </div>
-    </form>
-
-    <!-- ================= TABLE ================= -->
-    <div class="card">
-        <div class="card-body p-0">
-            <table class="table table-bordered table-sm mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th style="width:40px;">#</th>
-                        <th>Indent No</th>
-                        <th>Date</th>
-                        <th>PO No</th>
-                        <th>OA No</th>
-                        <th>Process</th>
-                        <th>Created By</th>
-                        <th style="width:100px;" class="text-center">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for indent in page_obj %}
-                    <tr>
-                        <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
-                        <td>
-                            <a href="{% url 'indent:indent_detail' indent.id %}">
-                                {{ indent.indent_number }}
-                            </a>
-                        </td>
-                        <td>{{ indent.indent_date }}</td>
-                        <td>{{ indent.purchase_order.po_number }}</td>
-                        <td>{{ indent.purchase_order.oa_number }}</td>
-                        <td>{{ indent.po_process.department_process.name }}</td>
-                        <td>{{ indent.created_by|default:"—" }}</td>
-                        <td class="text-center">
-                            <a href="{% url 'indent:indent_detail' indent.id %}"
-                               class="btn btn-sm btn-info"
-                               title="View">
-                                <i class="fa fa-eye"></i>
-                            </a>
-                            <a href="{% url 'indent:indent_print' indent.id %}"
-                               class="btn btn-sm btn-secondary ms-1"
-                               target="_blank"
-                               title="Print">
-                                <i class="fa fa-print"></i>
-                            </a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="8" class="text-center text-muted py-3">
-                            No indents found for the selected filters.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- ================= PAGINATION ================= -->
-    {% include "components/pagination.html" %}
-
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Indent Report</h1>
+    <p class="page-subtitle">{{ page_obj.paginator.count }} indent{{ page_obj.paginator.count|pluralize }} for the current filters</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'indent:indent_report_excel' %}?{{ request.GET.urlencode }}" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Export Excel</a>
+  </div>
 </div>
 
-<script>
-$(document).ready(function () {
-    $('.select2-filter').select2({
-        theme: 'bootstrap4',
-        width: '100%',
-        placeholder: '— All POs —',
-        allowClear: true,
-    });
-});
-</script>
+<form method="get" class="filter-bar">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div>
+      <label class="label" for="f-date-from">From Date</label>
+      <input type="date" id="f-date-from" name="date_from" value="{{ filters.date_from }}" class="input">
+    </div>
+    <div>
+      <label class="label" for="f-date-to">To Date</label>
+      <input type="date" id="f-date-to" name="date_to" value="{{ filters.date_to }}" class="input">
+    </div>
+    <div>
+      <label class="label" for="f-po">PO Number</label>
+      <select name="purchase_order" id="f-po" class="input" data-placeholder="All POs">
+        <option value="">— All POs —</option>
+        {% for po in purchase_orders %}
+        <option value="{{ po.id }}" {% if filters.purchase_order|stringformat:"s" == po.id|stringformat:"s" %}selected{% endif %}>{{ po.po_number }} / {{ po.oa_number }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="label" for="f-indent">Indent No</label>
+      <input type="text" id="f-indent" name="indent_no" value="{{ filters.indent_no }}" class="input" placeholder="e.g. IND/OA-001/RAW/0001">
+    </div>
+    <div class="flex flex-wrap items-end justify-end gap-2">
+      <a href="{% url 'indent:indent_report' %}" class="btn btn-ghost"><i class="fa fa-refresh"></i> Reset</a>
+      <button type="submit" class="btn btn-primary"><i class="fa fa-filter"></i> Apply</button>
+    </div>
+  </div>
+</form>
 
+<div class="card">
+  <div class="table-wrap">
+    <table class="table-ui table-hover min-w-[820px]">
+      <thead>
+        <tr>
+          <th class="w-12 text-center">#</th>
+          <th>Indent No</th>
+          <th>Date</th>
+          <th>PO No</th>
+          <th>OA No</th>
+          <th>Process</th>
+          <th>Created By</th>
+          <th class="w-24 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for indent in page_obj %}
+        <tr>
+          <td class="text-center text-slate-400">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td><a href="{% url 'indent:indent_detail' indent.id %}" class="font-semibold text-slate-900 hover:text-blue-600">{{ indent.indent_number }}</a></td>
+          <td class="whitespace-nowrap">{{ indent.indent_date }}</td>
+          <td>{{ indent.purchase_order.po_number }}</td>
+          <td class="font-medium text-slate-700">{{ indent.purchase_order.oa_number }}</td>
+          <td><span class="badge badge-blue">{{ indent.po_process.department_process.name }}</span></td>
+          <td>{{ indent.created_by|default:"—" }}</td>
+          <td>
+            <div class="flex items-center justify-end gap-0.5">
+              <a href="{% url 'indent:indent_detail' indent.id %}" class="btn btn-icon" title="View"><i class="fa fa-eye"></i></a>
+              <a href="{% url 'indent:indent_print' indent.id %}" target="_blank" class="btn btn-icon" title="Print"><i class="fa fa-print"></i></a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8"><div class="empty-state"><div class="empty-state-icon"><i class="fa fa-search"></i></div><p class="empty-state-title">No indents found for these filters</p></div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/pagination.html" %}
+</div>
 {% endblock %}

@@ -224,7 +224,7 @@ def po_report(request):
         base_filters["po_number__icontains"] = request.GET["po_number"]
 
     if request.GET.get("oa_number"):
-        base_filters["oa_number__icontains"] = request.GET["oa_number"]
+        base_filters["oa_number__iexact"] = request.GET["oa_number"]
 
     if request.GET.get("company"):
         base_filters["company_id"] = request.GET["company"]
@@ -383,6 +383,7 @@ def po_report(request):
         "filter_used": filter_used,
         "companies": CompanyMaster.objects.order_by("name"),
         "po_list": PurchaseOrder.objects.order_by("-id"),
+        "oa_numbers": _oa_number_choices(),
         "departments": [
             "Marketing",
             "Design",
@@ -422,7 +423,7 @@ def po_report_summary_excel(request):
     if request.GET.get("po_number"):
         base_filters["po_number__icontains"] = request.GET["po_number"]
     if request.GET.get("oa_number"):
-        base_filters["oa_number__icontains"] = request.GET["oa_number"]
+        base_filters["oa_number__iexact"] = request.GET["oa_number"]
     if request.GET.get("company"):
         base_filters["company_id"] = request.GET["company"]
     if request.GET.get("po_status"):
@@ -511,7 +512,7 @@ def po_report_item_excel(request):
     if request.GET.get("po_number"):
         base_filters["purchase_order__po_number__icontains"] = request.GET["po_number"]
     if request.GET.get("oa_number"):
-        base_filters["purchase_order__oa_number__icontains"] = request.GET["oa_number"]
+        base_filters["purchase_order__oa_number__iexact"] = request.GET["oa_number"]
     if request.GET.get("company"):
         base_filters["purchase_order__company_id"] = request.GET["company"]
     if request.GET.get("po_status"):
@@ -1092,104 +1093,125 @@ def ajax_po_items_list(request, pk):
     )
 
 
+def _oa_number_choices():
+    """All OA numbers, newest PO first — options for the OA filter dropdown."""
+    return list(
+        PurchaseOrder.objects.order_by("-id").values_list("oa_number", flat=True)
+    )
+
+
+PROCESS_REPORT_STATUS_OPTIONS = [
+    ("PENDING", "Pending"),
+    ("COMPLETED", "Completed"),
+]
+
+
+def _build_process_report_rows(processes, po_ids, company, status_filter, oa_number=""):
+    """
+    Build one row per (PO process × PO item) for the PO process report.
+
+    Each row's status is reduced to PENDING / COMPLETED using the
+    ProcessStatusMaster.is_completed flag:
+      - Item-tracking process → COMPLETED only if the item's status is a
+        completed status AND qty_completed >= item quantity_value.
+      - Other processes       → COMPLETED if the process' current status
+        is a completed status.
+    """
+    process_qs = (
+        POProcess.objects.select_related(
+            "purchase_order",
+            "purchase_order__company",
+            "department_process",
+            "current_status",
+        )
+        .filter(department_process_id__in=processes)
+    )
+
+    if po_ids:
+        process_qs = process_qs.filter(purchase_order_id__in=po_ids)
+
+    if company:
+        process_qs = process_qs.filter(purchase_order__company_id=company)
+
+    if oa_number:
+        process_qs = process_qs.filter(purchase_order__oa_number__iexact=oa_number)
+
+    process_qs = (
+        process_qs.prefetch_related(
+            "purchase_order__items",
+            "item_statuses__status",
+        )
+        .order_by(
+            "purchase_order__id",
+            "department_process__sequence",
+        )
+        .distinct()
+    )
+
+    rows = []
+    for process in process_qs:
+        po = process.purchase_order
+        has_item_tracking = process.department_process.has_item_tracking
+        status_map = {s.po_item_id: s for s in process.item_statuses.all()}
+
+        for item in po.items.all():
+            if has_item_tracking:
+                item_status = status_map.get(item.id)
+                status_obj = item_status.status if item_status else None
+                is_done = bool(
+                    item_status
+                    and item_status.status.is_completed
+                    and (item_status.qty_completed or Decimal("0"))
+                    >= (item.quantity_value or Decimal("0"))
+                )
+            else:
+                status_obj = process.current_status
+                is_done = process.current_status.is_completed
+
+            rows.append(
+                {
+                    "po_id": po.id,
+                    "po_number": po.po_number,
+                    "po_date": po.po_date,
+                    "company": po.company.name if po.company else "—",
+                    "process": process.department_process.name,
+                    "department": process.department_process.department,
+                    "process_status": process.current_status.name,
+                    "item_description": item.material_description,
+                    "quantity": item.quantity_value,
+                    "uom": item.uom,
+                    # Pending / Completed group — used by the status filter
+                    "status": "COMPLETED" if is_done else "PENDING",
+                    # Actual status from ProcessStatusMaster — shown in the list.
+                    # Item-tracking items not updated yet have no status row.
+                    "status_name": status_obj.name if status_obj else "PENDING",
+                    "status_color": status_obj.color_code if status_obj else "#6c757d",
+                }
+            )
+
+    if status_filter in ("PENDING", "COMPLETED"):
+        rows = [r for r in rows if r["status"] == status_filter]
+
+    return rows
+
+
 @login_required_view
 def po_process_report(request):
     # ------------------------------
     # FILTER INPUTS
+    # "processes" is the only mandatory filter. Everything else is optional.
     # ------------------------------
     processes = request.GET.getlist("processes")
     po_ids = request.GET.getlist("po_ids")
-    status_ids = request.GET.getlist("status")  # multi-select now
+    status = request.GET.get("status", "").strip().upper()
     company = request.GET.get("company")
+    oa_number = request.GET.get("oa_number", "").strip()
 
-    # ------------------------------
-    # FILTER VALIDATION
-    # "processes" is the only mandatory filter. Everything else is optional.
-    # ------------------------------
     filter_used = bool(processes)
 
-    rows = []
-
-    if filter_used:
-        process_qs = POProcess.objects.select_related(
-            "purchase_order",
-            "department_process",
-            "current_status",
-            "purchase_order__company",
-        )
-
-        # PROCESS FILTER (required)
-        process_qs = process_qs.filter(department_process_id__in=processes)
-
-        # PO FILTER (multi-select; options are searchable by PO No. or OA No.)
-        if po_ids:
-            process_qs = process_qs.filter(purchase_order_id__in=po_ids)
-
-        # COMPANY FILTER
-        if company:
-            process_qs = process_qs.filter(purchase_order__company_id=company)
-
-        process_qs = (
-            process_qs.prefetch_related(
-                "purchase_order__items",
-                "item_statuses__status",
-                "item_statuses__po_item",
-            )
-            .order_by(
-                "purchase_order__id",
-                "department_process__sequence",
-            )
-            .distinct()
-        )
-
-        # BUILD ROWS
-        for process in process_qs:
-            po = process.purchase_order
-            items = po.items.all()
-
-            status_map = {s.po_item_id: s for s in process.item_statuses.all()}
-
-            for item in items:
-                item_status_obj = status_map.get(item.id)
-
-                if process.department_process.has_item_tracking:
-                    row_status_obj = item_status_obj.status if item_status_obj else None
-                    status_name = row_status_obj.name if row_status_obj else item.status
-                    status_id = row_status_obj.id if row_status_obj else None
-                else:
-                    row_status_obj = process.current_status
-                    status_name = row_status_obj.name
-                    status_id = row_status_obj.id
-
-                rows.append(
-                    {
-                        "po_id": po.id,
-                        "po_number": po.po_number,
-                        "po_date": po.po_date,
-                        "company": po.company.name if po.company else "—",
-                        "process": process.department_process.name,
-                        "department": process.department_process.department,
-                        "process_status": process.current_status.name,
-                        "item_description": item.material_description,
-                        "quantity": item.quantity_value,
-                        "uom": item.uom,
-                        "status": status_name,
-                        "status_id": status_id,
-                    }
-                )
-
-        # STATUS FILTER (multi-select)
-        # Applied after row resolution because item-tracking processes
-        # resolve status per-item rather than on the POProcess itself.
-        if status_ids:
-            status_id_set = {str(s) for s in status_ids}
-            rows = [r for r in rows if str(r["status_id"]) in status_id_set]
-
-    # ------------------------------
-    # PAGINATION
-    # ------------------------------
     page_obj = None
     if filter_used:
+        rows = _build_process_report_rows(processes, po_ids, company, status, oa_number)
         paginator = Paginator(rows, 50)
         page_obj = paginator.get_page(request.GET.get("page"))
 
@@ -1204,12 +1226,14 @@ def po_process_report(request):
         "purchase_orders": PurchaseOrder.objects.select_related("company").order_by(
             "-id"
         ),
-        "status_list": ProcessStatusMaster.objects.filter(is_active=True),
+        "status_list": PROCESS_REPORT_STATUS_OPTIONS,
+        "oa_numbers": _oa_number_choices(),
         "filters": {
             "processes": processes,
             "po_ids": po_ids,
-            "status": status_ids,  # list now, not a single value
+            "status": status,
             "company": company or "",
+            "oa_number": oa_number,
         },
     }
 
@@ -1220,77 +1244,14 @@ def po_process_report(request):
 def po_process_report_excel(request):
     processes = request.GET.getlist("processes")
     po_ids = request.GET.getlist("po_ids")
-    status_ids = request.GET.getlist("status")  # multi-select now
+    status = request.GET.get("status", "").strip().upper()
     company = request.GET.get("company")
+    oa_number = request.GET.get("oa_number", "").strip()
 
     rows = []
-
     if processes:
+        rows = _build_process_report_rows(processes, po_ids, company, status, oa_number)
 
-        process_qs = POProcess.objects.select_related(
-            "purchase_order",
-            "department_process",
-            "current_status",
-            "purchase_order__company",
-        ).filter(department_process_id__in=processes)
-
-        if po_ids:
-            process_qs = process_qs.filter(purchase_order_id__in=po_ids)
-
-        if company:
-            process_qs = process_qs.filter(purchase_order__company_id=company)
-
-        process_qs = (
-            process_qs.prefetch_related(
-                "purchase_order__items",
-                "item_statuses__status",
-                "item_statuses__po_item",
-            )
-            .order_by(
-                "purchase_order__id",
-                "department_process__sequence",
-            )
-            .distinct()
-        )
-
-        for process in process_qs:
-            po = process.purchase_order
-            items = po.items.all()
-
-            status_map = {s.po_item_id: s for s in process.item_statuses.all()}
-
-            for item in items:
-                item_status_obj = status_map.get(item.id)
-
-                if process.department_process.has_item_tracking:
-                    row_status_obj = item_status_obj.status if item_status_obj else None
-                    status_name = row_status_obj.name if row_status_obj else item.status
-                    status_id = row_status_obj.id if row_status_obj else None
-                else:
-                    row_status_obj = process.current_status
-                    status_name = row_status_obj.name
-                    status_id = row_status_obj.id
-
-                rows.append(
-                    {
-                        "po_number": po.po_number,
-                        "po_date": po.po_date,
-                        "company": po.company.name if po.company else "—",
-                        "process": process.department_process.name,
-                        "item_description": item.material_description,
-                        "quantity": item.quantity_value,
-                        "status": status_name,
-                        "status_id": status_id,
-                    }
-                )
-
-        if status_ids:
-            status_id_set = {str(s) for s in status_ids}
-            rows = [r for r in rows if str(r["status_id"]) in status_id_set]
-
-    # ------------------------------
-    # RENDER EXCEL
-    # ------------------------------
     html = render_to_string("po/po_process_report_excel.html", {"rows": rows})
 
     response = HttpResponse(html)
@@ -2193,7 +2154,7 @@ def po_comments_report(request):
         qs = qs.filter(po_number__icontains=po_number)
 
     if oa_number:
-        qs = qs.filter(oa_number__icontains=oa_number)
+        qs = qs.filter(oa_number__iexact=oa_number)
 
     if date_from:
         qs = qs.filter(po_date__gte=date_from)
@@ -2208,6 +2169,7 @@ def po_comments_report(request):
     context = {
         "page_obj": page_obj,
         "filter_used": filter_used,
+        "oa_numbers": _oa_number_choices(),
         "filters": {
             "po_number": po_number,
             "oa_number": oa_number,
@@ -2231,15 +2193,28 @@ def po_comments_report_excel(request):
     date_from = request.GET.get("date_from", "").strip()
     date_to = request.GET.get("date_to", "").strip()
 
+    # ── Only real comments: linked to an item and not blank ────
+    # (saving an empty comment from the PO list still creates a row)
+    filled_comments = (
+        POComment.objects.filter(po_item__isnull=False)
+        .exclude(comment__regex=r"^\s*$")
+        .select_related("po_item", "commented_by")
+    )
+
     # ── Base queryset — no pagination, prefetch all related ────
+    # Only POs that have at least one note, task or real comment.
     qs = (
         PurchaseOrder.objects.select_related("company", "created_by")
+        .filter(
+            Q(notes__isnull=False)
+            | Q(tasks__isnull=False)
+            | Q(comments__in=filled_comments)
+        )
+        .distinct()
         .prefetch_related(
             "notes__created_by",
             "tasks__created_by",
-            "comments__po_item",
-            "comments__commented_by",
-            "items",
+            Prefetch("comments", queryset=filled_comments, to_attr="filled_comments"),
         )
         .order_by("-id")
     )
@@ -2248,7 +2223,7 @@ def po_comments_report_excel(request):
         qs = qs.filter(po_number__icontains=po_number)
 
     if oa_number:
-        qs = qs.filter(oa_number__icontains=oa_number)
+        qs = qs.filter(oa_number__iexact=oa_number)
 
     if date_from:
         qs = qs.filter(po_date__gte=date_from)

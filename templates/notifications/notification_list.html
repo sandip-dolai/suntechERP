@@ -1,68 +1,81 @@
 {% extends "base/base.html" %}
 
-{% block title %}Notifications{% endblock %}
+{% block title %}Notifications - Suntech ERP{% endblock %}
+{% block breadcrumb %}Account <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">Notifications</span>{% endblock %}
 
 {% block content %}
-
-<h2 class="mb-3">Notifications</h2>
-
-<p class="text-muted small">
-    Showing latest 100 notifications
-</p>
-
-<!-- MARK ALL AS READ -->
-<div class="mb-3 text-end">
-    <a href="{% url 'notifications:mark_all_read' %}"
-       class="btn btn-sm btn-secondary">
-        Mark All as Read
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Notifications</h1>
+    <p class="page-subtitle">Your latest 100 notifications. Opening one marks it as read.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'notifications:mark_all_read' %}" id="mark-all-read" class="btn btn-secondary">
+      <i class="fa fa-check-square-o"></i> Mark all as read
     </a>
+  </div>
 </div>
 
-<table class="table table-bordered table-hover">
-    <thead class="table-primary">
-        <tr>
-            <th>Message</th>
-            <th>Status</th>
-            <th>Time</th>
-            <th>Action</th>
-        </tr>
-    </thead>
+<div class="card overflow-hidden">
+  {% if notifications %}
+  <ul class="divide-y divide-slate-100">
+    {% for n in notifications %}
+    <li>
+      <a href="{% url 'notifications:mark_read' n.id %}"
+         class="group flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 sm:px-5 {% if not n.is_read %}bg-blue-50/40{% endif %}">
+        <span class="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full {% if n.is_read %}bg-slate-100 text-slate-400{% else %}bg-blue-100 text-blue-600{% endif %}">
+          <i class="fa fa-bell{% if n.is_read %}-o{% endif %}"></i>
+        </span>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {% if not n.is_read %}<span class="size-2 shrink-0 rounded-full bg-blue-600" title="Unread"></span>{% endif %}
+            <p class="truncate text-sm {% if n.is_read %}font-medium text-slate-700{% else %}font-semibold text-slate-900{% endif %}">{{ n.title|default:"Notification" }}</p>
+          </div>
+          <p class="mt-0.5 text-[13px] leading-relaxed text-slate-600">{{ n.message }}</p>
+          <p class="mt-1 text-xs text-slate-400" title="{{ n.created_at|date:'d M Y H:i' }}">
+            {{ n.created_at|timesince }} ago · {{ n.created_at|date:"d M Y, H:i" }}
+          </p>
+        </div>
+        <span class="hidden shrink-0 self-center sm:inline-flex">
+          {% if n.is_read %}
+            <span class="badge badge-gray">Read</span>
+          {% else %}
+            <span class="badge badge-blue">Unread</span>
+          {% endif %}
+        </span>
+        <i class="fa fa-angle-right shrink-0 self-center text-slate-300 group-hover:text-slate-500"></i>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
 
-    <tbody>
-        {% for n in notifications %}
-        <tr class="{% if not n.is_read %}fw-bold{% endif %}">
-            <td>{{ n.message }}</td>
+  {% if notifications.paginator.num_pages > 1 %}
+  <div class="border-t border-slate-100 px-4 py-3 sm:px-5">
+    {% include "components/pagination.html" with page_obj=notifications %}
+  </div>
+  {% endif %}
 
-            <td class="text-center">
-                {% if n.is_read %}
-                    <span class="badge bg-success">Read</span>
-                {% else %}
-                    <span class="badge bg-warning text-dark">Unread</span>
-                {% endif %}
-            </td>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon"><i class="fa fa-bell-slash-o"></i></div>
+    <p class="empty-state-title">No notifications</p>
+    <p class="empty-state-text">You're all caught up.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
 
-            <td class="text-center">
-                {{ n.created_at|date:"d M Y H:i" }}
-            </td>
-
-            <td class="text-center">
-                <a href="{% url 'notifications:mark_read' n.id %}"
-                   class="btn btn-sm btn-primary">
-                    Open
-                </a>
-            </td>
-        </tr>
-        {% empty %}
-        <tr>
-            <td colspan="4" class="text-center text-muted">
-                No notifications found
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
-<!-- ✅ REUSE EXISTING PAGINATION COMPONENT -->
-{% include "components/pagination.html" with page_obj=notifications %}
-
+{% block extra_js %}
+<script>
+document.getElementById("mark-all-read").addEventListener("click", async function (e) {
+  e.preventDefault();
+  const ok = await uiConfirm({
+    tone: "edit",
+    title: "Mark all notifications as read?",
+    text: "Every unread notification will be marked as read.",
+    confirmText: "Yes, mark all",
+  });
+  if (ok) window.location.href = this.href;
+});
+</script>
 {% endblock %}

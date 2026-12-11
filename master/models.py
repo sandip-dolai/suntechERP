@@ -135,7 +135,7 @@ class DepartmentProcessMaster(models.Model):
 
     def clean(self):
         # Enforce valid sequence
-        if self.sequence <= 0:
+        if self.sequence is not None and self.sequence <= 0:
             raise ValidationError(
                 {"sequence": "Sequence must be a positive number starting from 1."}
             )

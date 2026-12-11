@@ -1,0 +1,37 @@
+{% comment %}
+  Searchable OA Number dropdown (single select, submits as "oa_number").
+  Needs components/ms_select_assets.html included once on the page.
+
+  Usage:
+    {% include "components/oa_select.html" with oa_numbers=oa_numbers selected=filters.oa_number %}
+{% endcomment %}
+<label class="label">OA Number</label>
+<div class="ms-wrapper" data-mode="single" data-placeholder="All OA Numbers">
+    <select name="oa_number" class="ms-native">
+        <option value=""></option>
+        {% for oa in oa_numbers %}
+        <option value="{{ oa }}">{{ oa }}</option>
+        {% endfor %}
+    </select>
+    <div class="ms-trigger" tabindex="0">
+        <span class="ms-trigger-text placeholder">All OA Numbers</span>
+        <i class="fa fa-chevron-down ms-caret"></i>
+    </div>
+    <div class="ms-panel">
+        <div class="ms-search"><input type="text" class="ms-search-input" placeholder="Search OA number..."></div>
+        <div class="ms-options">
+            <label class="ms-option" data-label="All OA Numbers">
+                <input type="checkbox" value="" {% if not selected %}checked{% endif %}>
+                <span>All OA Numbers</span>
+            </label>
+            {% for oa in oa_numbers %}
+            <label class="ms-option" data-label="{{ oa }}">
+                <input type="checkbox" value="{{ oa }}" {% if selected == oa %}checked{% endif %}>
+                <span>{{ oa }}</span>
+            </label>
+            {% empty %}
+            <div class="ms-empty">No OA numbers found</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>

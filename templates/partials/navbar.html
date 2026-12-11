@@ -1,206 +1,118 @@
 {% load static %}
-<nav class="page-sidebar" id="sidebar" style="position: fixed;">
-  <div id="sidebar-collapse">
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <!-- Brand -->
+  <div class="brand-row flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
+    <a href="{% url 'dashboard' %}" class="flex min-w-0 items-center" title="Suntech ERP — Dashboard">
+      <img src="{% static 'assets/img/logo.png' %}" alt="Suntech Engineering Corporation" class="brand-logo h-12 w-auto max-w-full object-contain" />
+    </a>
+    <button type="button" class="btn btn-icon ml-auto lg:hidden" data-sidebar-close aria-label="Close menu"><i class="fa fa-times"></i></button>
+  </div>
 
-    <!-- ================= USER INFO ================= -->
-    <div class="admin-block d-flex">
-      <div>
-        <img src="{% static 'assets/img/admin-avatar.png' %}" width="45px" />
-      </div>
-      <div class="admin-info">
-        <div class="font-strong">{{ user.first_name }} {{ user.last_name }}</div>
-        <small>{{ user.department|default:"User" }}</small>
+  {% if user.is_authenticated %}
+  {% with current_url=request.resolver_match.url_name ns=request.resolver_match.namespace %}
+  <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+    <p class="rail-hide px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Menu</p>
+
+    <!-- Dashboard -->
+    <a href="{% url 'dashboard' %}" class="nav-link {% if current_url == 'dashboard' %}is-active{% endif %}" title="Dashboard">
+      <i class="nav-icon fa fa-th-large"></i><span class="rail-hide">Dashboard</span>
+    </a>
+
+    <!-- Purchase Orders -->
+    <div class="nav-group {% if ns == 'po' %}is-open{% endif %}">
+      <button type="button" class="nav-link {% if ns == 'po' %}is-active{% endif %}" data-nav-toggle aria-expanded="{% if ns == 'po' %}true{% else %}false{% endif %}" title="Purchase Orders">
+        <i class="nav-icon fa fa-file-text-o"></i><span class="rail-hide">Purchase Orders</span>
+        <i class="fa fa-angle-right nav-chevron rail-hide"></i>
+      </button>
+      <div class="nav-sub">
+        <a href="{% url 'po:po_list' %}" class="nav-sub-link {% if current_url in 'po_list po_create po_edit po_process_list po_process_update po_process_history' %}is-active{% endif %}">PO Operation</a>
+        <a href="{% url 'po:po_report' %}" class="nav-sub-link {% if current_url == 'po_report' %}is-active{% endif %}">PO Report</a>
+        <a href="{% url 'po:po_process_report' %}" class="nav-sub-link {% if current_url == 'po_process_report' %}is-active{% endif %}">PO Process Report</a>
+        {% if user.department in "Production Admin" %}
+        <a href="{% url 'po:po_comments_report' %}" class="nav-sub-link {% if current_url == 'po_comments_report' %}is-active{% endif %}">Comments Report</a>
+        {% endif %}
+        {% if user.is_superuser %}
+        <a href="{% url 'po:po_target_report' %}" class="nav-sub-link {% if current_url == 'po_target_report' %}is-active{% endif %}">Target &amp; Revenue Report</a>
+        <a href="{% url 'po:po_target_yearly_report' %}" class="nav-sub-link {% if current_url == 'po_target_yearly_report' %}is-active{% endif %}">Yearly Target Report</a>
+        <a href="{% url 'po:po_target_list' %}" class="nav-sub-link {% if current_url in 'po_target_list po_target_create po_target_edit' %}is-active{% endif %}">Target Management</a>
+        {% endif %}
       </div>
     </div>
 
-    <ul class="side-menu metismenu">
+    <!-- Indent (Production + Admin) -->
+    {% if user.department in "Production Admin" %}
+    <div class="nav-group {% if ns == 'indent' %}is-open{% endif %}">
+      <button type="button" class="nav-link {% if ns == 'indent' %}is-active{% endif %}" data-nav-toggle aria-expanded="{% if ns == 'indent' %}true{% else %}false{% endif %}" title="Indent">
+        <i class="nav-icon fa fa-pencil-square-o"></i><span class="rail-hide">Indent</span>
+        <i class="fa fa-angle-right nav-chevron rail-hide"></i>
+      </button>
+      <div class="nav-sub">
+        <a href="{% url 'indent:indent_list' %}" class="nav-sub-link {% if current_url in 'indent_list indent_create indent_update indent_detail' %}is-active{% endif %}">Indent Operation</a>
+        <a href="{% url 'indent:indent_report' %}" class="nav-sub-link {% if current_url == 'indent_report' %}is-active{% endif %}">Indent Report</a>
+      </div>
+    </div>
+    {% endif %}
 
-      {% if user.is_authenticated %}
-      {% with current_url=request.resolver_match.url_name %}
+    <!-- BOM (Design + Admin) -->
+    {% if user.department in "Design Admin" %}
+    <div class="nav-group {% if ns == 'bom' %}is-open{% endif %}">
+      <button type="button" class="nav-link {% if ns == 'bom' %}is-active{% endif %}" data-nav-toggle aria-expanded="{% if ns == 'bom' %}true{% else %}false{% endif %}" title="BOM">
+        <i class="nav-icon fa fa-clipboard"></i><span class="rail-hide">BOM</span>
+        <i class="fa fa-angle-right nav-chevron rail-hide"></i>
+      </button>
+      <div class="nav-sub">
+        <a href="{% url 'bom:bom_list' %}" class="nav-sub-link {% if current_url in 'bom_list bom_create bom_edit bom_detail' %}is-active{% endif %}">BOM Operation</a>
+        <a href="{% url 'bom:bom_report' %}" class="nav-sub-link {% if current_url == 'bom_report' %}is-active{% endif %}">BOM Report</a>
+      </div>
+    </div>
+    {% endif %}
 
-      <!-- ================= DASHBOARD ================= -->
-      <li class="{% if current_url == 'dashboard' %}active{% endif %}">
-        <a href="{% url 'dashboard' %}">
-          <i class="sidebar-item-icon fa fa-bar-chart"></i>
-          <span class="nav-label">Dashboard</span>
-        </a>
-      </li>
+    {% if user.department == "Admin" %}
+    <p class="rail-hide px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Administration</p>
 
-      <!-- ================= PURCHASE ORDER ================= -->
-      <li class="{% if current_url in 'po_target_yearly_report po_list po_create po_edit po_report po_process_list po_process_update po_process_history po_process_report po_target_report po_target_list po_comments_report' %}active{% endif %}">
-        <a href="javascript:;">
-          <i class="sidebar-item-icon fa fa-file-text-o"></i>
-          <span class="nav-label">Purchase Orders</span>
-          <i class="fa fa-angle-left arrow"></i>
-        </a>
-        <ul class="nav-1-level collapse">
-          <li class="{% if current_url in 'po_list po_create po_edit' %}active{% endif %}">
-            <a href="{% url 'po:po_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'po_list po_create po_edit' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;PO Operation
-            </a>
-          </li>
-          <li class="{% if current_url == 'po_report' %}active{% endif %}">
-            <a href="{% url 'po:po_report' %}">
-              <i class="fa fa-circle{% if current_url != 'po_report' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;PO Report
-            </a>
-          </li>
-          <li class="{% if current_url == 'po_process_report' %}active{% endif %}">
-            <a href="{% url 'po:po_process_report' %}">
-              <i class="fa fa-circle{% if current_url != 'po_process_report' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;PO Process Report
-            </a>
-          </li>
-          {% if user.department in "Production Admin" %}
-          <li class="{% if current_url == 'po_comments_report' %}active{% endif %}">
-            <a href="{% url 'po:po_comments_report' %}">
-              <i class="fa fa-circle{% if current_url != 'po_comments_report' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Comments Report
-            </a>
-          </li>
-          {% endif %}
-          {% if user.is_superuser %}
-          <li class="{% if current_url == 'po_target_report' %}active{% endif %}">
-            <a href="{% url 'po:po_target_report' %}">
-              <i class="fa fa-circle{% if current_url != 'po_target_report' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Target & Revenue Report
-            </a>
-          </li>
-          <li class="{% if current_url == 'po_target_yearly_report' %}active{% endif %}">
-              <a href="{% url 'po:po_target_yearly_report' %}">
-                  <i class="fa fa-circle{% if current_url != 'po_target_yearly_report' %}-thin{% endif %}"></i>
-                  &nbsp;&nbsp;&nbsp;Yearly Target Report
-              </a>
-          </li>
-          {% endif %}
-          <hr/>
-          {% if user.is_superuser %}
-          <li class="{% if current_url == 'po_target_list' %}active{% endif %}">
-            <a href="{% url 'po:po_target_list' %}">
-              <i class="fa fa-circle{% if current_url != 'po_target_list' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Target Management
-            </a>
-          </li>
-          {% endif %}
-        </ul>
-      </li>
+    <!-- Masters -->
+    <div class="nav-group {% if ns == 'master' %}is-open{% endif %}">
+      <button type="button" class="nav-link {% if ns == 'master' %}is-active{% endif %}" data-nav-toggle aria-expanded="{% if ns == 'master' %}true{% else %}false{% endif %}" title="Masters">
+        <i class="nav-icon fa fa-database"></i><span class="rail-hide">Masters</span>
+        <i class="fa fa-angle-right nav-chevron rail-hide"></i>
+      </button>
+      <div class="nav-sub">
+        <a href="{% url 'master:company_list' %}" class="nav-sub-link {% if 'company_' in current_url %}is-active{% endif %}">Company Master</a>
+        <a href="{% url 'master:department_process_list' %}" class="nav-sub-link {% if 'department_process' in current_url %}is-active{% endif %}">Process Master</a>
+        <a href="{% url 'master:process_status_list' %}" class="nav-sub-link {% if 'process_status' in current_url %}is-active{% endif %}">Process Status Master</a>
+      </div>
+    </div>
 
-      <!-- ================= INDENT (PRODUCTION + ADMIN) ================= -->
-      {% if user.department in "Production Admin" %}
-      <li class="{% if current_url in 'indent_list indent_create indent_update indent_detail indent_report indent_report_excel' %}active{% endif %}">
-        <a href="javascript:;">
-          <i class="sidebar-item-icon fa fa-pencil-square-o"></i>
-          <span class="nav-label">Indent</span>
-          <i class="fa fa-angle-left arrow"></i>
-        </a>
-        <ul class="nav-1-level collapse">
-          <li class="{% if current_url in 'indent_list indent_create indent_update indent_detail' %}active{% endif %}">
-            <a href="{% url 'indent:indent_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'indent_list indent_create indent_update indent_detail' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Indent Operation
-            </a>
-          </li>
-          <li class="{% if current_url in 'indent_report indent_report_excel' %}active{% endif %}">
-            <a href="{% url 'indent:indent_report' %}">
-              <i class="fa fa-circle{% if current_url not in 'indent_report indent_report_excel' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Indent Report
-            </a>
-          </li>
-        </ul>
-      </li>
-      {% endif %}
+    <!-- User management -->
+    <div class="nav-group {% if ns == 'users' %}is-open{% endif %}">
+      <button type="button" class="nav-link {% if ns == 'users' %}is-active{% endif %}" data-nav-toggle aria-expanded="{% if ns == 'users' %}true{% else %}false{% endif %}" title="User Management">
+        <i class="nav-icon fa fa-users"></i><span class="rail-hide">User Management</span>
+        <i class="fa fa-angle-right nav-chevron rail-hide"></i>
+      </button>
+      <div class="nav-sub">
+        <a href="{% url 'users:user_list' %}" class="nav-sub-link {% if ns == 'users' %}is-active{% endif %}">User List</a>
+      </div>
+    </div>
+    {% endif %}
+  </nav>
+  {% endwith %}
 
-      <!-- ================= BOM (DESIGN + ADMIN) ================= -->
-      {% if user.department in "Design Admin" %}
-      <li class="{% if current_url in 'bom_list bom_create bom_edit bom_detail bom_delete bom_report' %}active{% endif %}">
-        <a href="javascript:;">
-          <i class="sidebar-item-icon fa fa-clipboard"></i>
-          <span class="nav-label">BOM</span>
-          <i class="fa fa-angle-left arrow"></i>
-        </a>
-        <ul class="nav-1-level collapse">
-          <li class="{% if current_url in 'bom_list bom_create bom_edit bom_detail bom_delete' %}active{% endif %}">
-            <a href="{% url 'bom:bom_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'bom_list bom_create bom_edit bom_detail bom_delete' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;BOM Operation
-            </a>
-          </li>
-          <li class="{% if current_url == 'bom_report' %}active{% endif %}">
-            <a href="{% url 'bom:bom_report' %}">
-              <i class="fa fa-circle{% if current_url != 'bom_report' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;BOM Report
-            </a>
-          </li>
-        </ul>
-      </li>
-      {% endif %}
-
-      <!-- ================= MASTERS (ADMIN ONLY) ================= -->
-      {% if user.department == "Admin" %}
-      <li class="{% if current_url in 'company_list company_create company_edit company_delete process_status_list process_status_create process_status_edit department_process_list department_process_create department_process_edit' %}active{% endif %}">
-        <a href="javascript:;">
-          <i class="sidebar-item-icon fa fa-database"></i>
-          <span class="nav-label">Masters</span>
-          <i class="fa fa-angle-left arrow"></i>
-        </a>
-        <ul class="nav-1-level collapse">
-          <li class="{% if current_url in 'company_list company_create company_edit company_delete' %}active{% endif %}">
-            <a href="{% url 'master:company_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'company_list company_create company_edit company_delete' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Company Master
-            </a>
-          </li>
-          <li class="{% if current_url in 'department_process_list department_process_create department_process_edit' %}active{% endif %}">
-            <a href="{% url 'master:department_process_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'department_process_list department_process_create department_process_edit' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Process Master
-            </a>
-          </li>
-          <li class="{% if current_url in 'process_status_list process_status_create process_status_edit' %}active{% endif %}">
-            <a href="{% url 'master:process_status_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'process_status_list process_status_create process_status_edit' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;Process Status Master
-            </a>
-          </li>
-        </ul>
-      </li>
-      {% endif %}
-
-      <!-- ================= USER MANAGEMENT (ADMIN ONLY) ================= -->
-      {% if user.department == "Admin" %}
-      <li class="{% if current_url in 'user_list user_create user_edit' %}active{% endif %}">
-        <a href="javascript:;">
-          <i class="sidebar-item-icon fa fa-users"></i>
-          <span class="nav-label">User Management</span>
-          <i class="fa fa-angle-left arrow"></i>
-        </a>
-        <ul class="nav-1-level collapse">
-          <li class="{% if current_url in 'user_list user_create user_edit' %}active{% endif %}">
-            <a href="{% url 'users:user_list' %}">
-              <i class="fa fa-circle{% if current_url not in 'user_list user_create user_edit' %}-thin{% endif %}"></i>
-              &nbsp;&nbsp;&nbsp;User List
-            </a>
-          </li>
-        </ul>
-      </li>
-      {% endif %}
-
-      {% endwith %}
-
-      <!-- ================= LOGOUT ================= -->
-      <li>
-        <a href="javascript:;" onclick="confirmLogout(event);">
-          <i class="sidebar-item-icon fa fa-sign-out"></i>
-          <span class="nav-label">Logout</span>
-        </a>
-      </li>
-
-      {% endif %}
-    </ul>
+  <!-- User card -->
+  <div class="shrink-0 border-t border-slate-100 p-3">
+    <div class="flex items-center gap-3 rounded-lg px-2 py-2">
+      <span class="avatar">{{ user.first_name|default:user.username|slice:":1" }}{{ user.last_name|slice:":1" }}</span>
+      <div class="rail-hide min-w-0 flex-1">
+        <div class="truncate text-[13px] font-semibold text-slate-800">{{ user.get_full_name|default:user.username }}</div>
+        <div class="truncate text-xs text-slate-500">{{ user.department|default:"User" }}</div>
+      </div>
+      <button type="button" class="btn btn-icon danger rail-hide" onclick="confirmLogout(event)" title="Log out" aria-label="Log out">
+        <i class="fa fa-sign-out"></i>
+      </button>
+    </div>
   </div>
-</nav>
+  {% endif %}
+</aside>
 
-<form id="logout-form" action="{% url 'users:logout' %}" method="post" style="display:none;">
+<form id="logout-form" action="{% url 'users:logout' %}" method="post" class="hidden">
   {% csrf_token %}
 </form>

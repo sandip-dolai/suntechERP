@@ -1,0 +1,22 @@
+{% load widget_tweaks %}{% comment %}
+  One labelled form field in the Tailwind theme.
+    {% include "components/form_field.html" with field=form.name %}
+  Optional: label="..." (overrides field.label), help="..." (overrides help_text,
+  use help="-" to hide it), wrap="md:col-span-2" (extra classes on the wrapper),
+  input_class="font-mono" (extra classes on the input).
+{% endcomment %}
+<div class="{% if field.field.required %}required{% endif %} {{ wrap }}">
+  <label class="label" for="{{ field.id_for_label }}">{% firstof label field.label %}</label>
+  {% with extra=input_class|default:"" %}
+    {{ field|add_class:"input"|add_class:extra|add_error_class:"input-error" }}
+  {% endwith %}
+  {% for error in field.errors %}
+    <p class="field-error"><i class="fa fa-exclamation-circle"></i> {{ error }}</p>
+  {% empty %}
+    {% if help and help != "-" %}
+      <p class="help-text">{{ help }}</p>
+    {% elif not help and field.help_text %}
+      <p class="help-text">{{ field.help_text }}</p>
+    {% endif %}
+  {% endfor %}
+</div>

@@ -1,13 +1,16 @@
+from decimal import Decimal, InvalidOperation
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
 from django.db import transaction
 from django.contrib import messages
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from .models import BOM, BOMItem
-from po.models import PurchaseOrder, PurchaseOrderItem
+from po.models import PurchaseOrder
 from django.core.paginator import Paginator
-from django.db.models import Q, Count, Prefetch
+from django.db.models import Q, Count
 from datetime import datetime
 from django.template.loader import render_to_string
 from django.http import HttpResponse
@@ -47,37 +50,36 @@ def bom_list(request):
 # BOM CREATE
 # ======================================================
 @login_required
-@transaction.atomic
 def bom_create(request):
-    purchase_orders = PurchaseOrder.objects.order_by("-id")
+    po_id = ""
+    bom_date = timezone.localdate().isoformat()
+    rows, header_errors, has_row_errors = [], [], False
 
     if request.method == "POST":
-        po_id = request.POST.get("purchase_order")
-        bom_date = request.POST.get("bom_date")
+        po_id = request.POST.get("purchase_order", "").strip()
+        bom_date = request.POST.get("bom_date", "").strip()
 
-        if not po_id:
-            messages.error(request, "Purchase Order is required.")
-            return redirect("bom:bom_create")
+        po = PurchaseOrder.objects.filter(id=po_id).first() if po_id.isdigit() else None
+        if not po:
+            header_errors.append("Select an OA Number.")
+        if not parse_date(bom_date or ""):
+            header_errors.append("Enter a valid BOM date.")
 
-        if not bom_date:
-            messages.error(request, "BOM date is required.")
-            return redirect("bom:bom_create")
+        rows, has_row_errors = _read_bom_rows(request.POST)
+        if not rows:
+            header_errors.append("Add at least one BOM item.")
 
-        po = get_object_or_404(PurchaseOrder, id=po_id)
-
-        # Create BOM header
-        bom = BOM.objects.create(
-            po=po,
-            bom_no=BOM.generate_bom_no(po),
-            bom_date=bom_date,
-            created_by=request.user,
-        )
-
-        # Parse and save BOM items from POST
-        _save_bom_items(request, bom)
-
-        messages.success(request, f"BOM {bom.bom_no} created successfully.")
-        return redirect("bom:bom_list")
+        if not header_errors and not has_row_errors:
+            with transaction.atomic():
+                bom = BOM.objects.create(
+                    po=po,
+                    bom_no=BOM.generate_bom_no(po),
+                    bom_date=bom_date,
+                    created_by=request.user,
+                )
+                _save_bom_rows(bom, rows)
+            messages.success(request, f"BOM {bom.bom_no} created successfully.")
+            return redirect("bom:bom_list")
 
     return render(
         request,
@@ -85,9 +87,13 @@ def bom_create(request):
         {
             "mode": "create",
             "bom": None,
-            "items": [],
-            "purchase_orders": purchase_orders,
-            "po_items": [],
+            "purchase_orders": PurchaseOrder.objects.order_by("-id"),
+            "form_po_id": po_id,
+            "form_date": bom_date,
+            "rows": rows,
+            "header_errors": header_errors,
+            "has_row_errors": has_row_errors,
+            "item_types": BOMItem.ITEM_TYPE_CHOICES,
         },
     )
 
@@ -98,7 +104,7 @@ def bom_create(request):
 @login_required
 def bom_detail(request, pk):
     bom = get_object_or_404(BOM.objects.select_related("po", "created_by"), pk=pk)
-    items = bom.items.select_related("po_item").all()
+    items = bom.items.all()
 
     # Count how many IndentSubItems reference any BOMItem of this BOM
     from indent.models import IndentSubItem
@@ -120,26 +126,45 @@ def bom_detail(request, pk):
 # BOM EDIT
 # ======================================================
 @login_required
-@transaction.atomic
 def bom_edit(request, pk):
-    bom = get_object_or_404(BOM, pk=pk)
-    items = bom.items.select_related("po_item").all()
+    bom = get_object_or_404(BOM.objects.select_related("po"), pk=pk)
+    bom_date = bom.bom_date.isoformat()
+    header_errors, has_row_errors = [], False
 
     if request.method == "POST":
-        bom_date = request.POST.get("bom_date")
-        if bom_date:
-            bom.bom_date = bom_date
-            bom.save()
+        bom_date = request.POST.get("bom_date", "").strip()
+        if not parse_date(bom_date or ""):
+            header_errors.append("Enter a valid BOM date.")
 
-        # Replace all items with freshly submitted ones
-        bom.items.all().delete()
-        _save_bom_items(request, bom)
+        rows, has_row_errors = _read_bom_rows(request.POST)
+        if not rows:
+            header_errors.append("Add at least one BOM item.")
 
-        messages.success(request, "BOM updated successfully.")
-        return redirect("bom:bom_detail", pk=bom.id)
+        # Lines removed on screen must not be ones an indent already uses
+        from indent.models import IndentSubItem
 
-    # Load PO items for the current BOM's PO so edit form can pre-select them
-    po_items = PurchaseOrderItem.objects.filter(purchase_order=bom.po)
+        kept_ids = {int(r["line_id"]) for r in rows if r["line_id"].isdigit()}
+        used = (
+            IndentSubItem.objects.filter(bom_item__bom=bom)
+            .exclude(bom_item_id__in=kept_ids)
+            .values_list("bom_item__item", flat=True)
+            .distinct()
+        )
+        if used:
+            header_errors.append(
+                "These items are used in an indent and cannot be removed: "
+                + ", ".join(used)
+            )
+
+        if not header_errors and not has_row_errors:
+            with transaction.atomic():
+                bom.bom_date = bom_date
+                bom.save(update_fields=["bom_date"])
+                _save_bom_rows(bom, rows)
+            messages.success(request, "BOM updated successfully.")
+            return redirect("bom:bom_detail", pk=bom.id)
+    else:
+        rows = [_row_from_item(item) for item in bom.items.all()]
 
     return render(
         request,
@@ -147,9 +172,13 @@ def bom_edit(request, pk):
         {
             "mode": "edit",
             "bom": bom,
-            "items": items,
-            "purchase_orders": PurchaseOrder.objects.filter(id=bom.po.id),
-            "po_items": po_items,
+            "purchase_orders": PurchaseOrder.objects.filter(id=bom.po_id),
+            "form_po_id": str(bom.po_id),
+            "form_date": bom_date,
+            "rows": rows,
+            "header_errors": header_errors,
+            "has_row_errors": has_row_errors,
+            "item_types": BOMItem.ITEM_TYPE_CHOICES,
         },
     )
 
@@ -250,9 +279,7 @@ def bom_report_excel(request):
 
     boms = (
         BOM.objects.select_related("po", "created_by")
-        .prefetch_related(
-            Prefetch("items", queryset=BOMItem.objects.select_related("po_item"))
-        )
+        .prefetch_related("items")
         .filter(**filters)
         .order_by("-id")
     )
@@ -273,49 +300,144 @@ def bom_report_excel(request):
 
 
 # ======================================================
-# HELPER
+# HELPERS — BOM item rows (Ring / Plate)
 # ======================================================
-def _save_bom_items(request, bom):
-    """
-    Reads repeating POST arrays:
-      po_item_id[], item[], size[], quantity[], material[], remarks[]
-    and bulk-creates BOMItem rows.
-    Rows where po_item_id/item/quantity/material are blank are skipped.
-    """
-    items_data = zip(
-        request.POST.getlist("po_item_id[]"),
-        request.POST.getlist("item[]"),
-        request.POST.getlist("size[]"),
-        request.POST.getlist("quantity[]"),
-        request.POST.getlist("material[]"),
-        request.POST.getlist("remarks[]"),
-    )
+# Field names posted per row as "<name>[]" arrays (same order in every row).
+ROW_FIELDS = [
+    "line_id", "item_type", "item",
+    "outer_dia", "inner_dia", "length", "width", "thickness",
+    "density", "quantity", "material", "finished_size", "raw_material_size", "remarks",
+]
+DIMENSION_FIELDS = ["outer_dia", "inner_dia", "length", "width", "thickness"]
+DIMENSION_LABELS = {
+    "outer_dia": "OD", "inner_dia": "ID", "length": "Length",
+    "width": "Width", "thickness": "Thickness",
+}
+TEXT_LIMITS = {"item": 255, "material": 255, "finished_size": 100, "raw_material_size": 100}
 
-    to_create = []
-    for po_item_id, item, size, quantity, material, remarks in items_data:
-        po_item_id = po_item_id.strip()
-        item = item.strip()
-        quantity = quantity.strip()
-        material = material.strip()
 
-        # Skip rows missing required fields
-        if not po_item_id or not item or not quantity or not material:
+def _to_decimal(value, max_value):
+    """Positive Decimal below max_value, or None if blank/invalid."""
+    try:
+        number = Decimal(value)
+    except (InvalidOperation, TypeError):
+        return None
+    if not number.is_finite() or number <= 0 or number >= max_value:
+        return None
+    return number
+
+
+def _read_bom_rows(post):
+    """
+    Read and validate the posted BOM item rows.
+
+    Returns (rows, has_errors). Each row is a dict of the raw posted strings
+    (so the form can be re-shown exactly as typed) plus:
+      "errors": list of messages for that row
+      "clean":  dict of validated model values (only when the row is valid)
+    Completely blank rows are ignored.
+    """
+    columns = {f: post.getlist(f"{f}[]") for f in ROW_FIELDS}
+    count = max(len(v) for v in columns.values())
+    rows, has_errors = [], False
+
+    for i in range(count):
+        row = {f: (columns[f][i] if i < len(columns[f]) else "").strip() for f in ROW_FIELDS}
+        if not any(row[f] for f in ROW_FIELDS if f != "line_id"):
+            continue  # blank row
+
+        errors, clean = [], {}
+        item_type = row["item_type"]
+        if item_type not in BOMItem.DIMENSIONS:
+            errors.append("Select the item type (Ring or Plate).")
+
+        for field, label in (("item", "Item name"), ("material", "Material")):
+            if not row[field]:
+                errors.append(f"{label} is required.")
+        for field, limit in TEXT_LIMITS.items():
+            if len(row[field]) > limit:
+                errors.append(f"{field.replace('_', ' ').capitalize()} must be at most {limit} characters.")
+            clean[field] = row[field]
+
+        # Dimensions that belong to the chosen type; the others are cleared
+        for field in DIMENSION_FIELDS:
+            clean[field] = None
+        for field in BOMItem.DIMENSIONS.get(item_type, []):
+            value = _to_decimal(row[field], Decimal("100000000"))
+            if value is None:
+                errors.append(f"{DIMENSION_LABELS[field]} must be a number greater than 0.")
+            else:
+                clean[field] = value.quantize(Decimal("0.01"))
+        if (
+            item_type == BOMItem.RING
+            and clean["outer_dia"] is not None
+            and clean["inner_dia"] is not None
+            and clean["inner_dia"] >= clean["outer_dia"]
+        ):
+            errors.append("ID must be smaller than OD.")
+
+        density = _to_decimal(row["density"], Decimal("10000"))
+        if density is None:
+            errors.append("Density must be a number greater than 0.")
+        clean["density"] = density.quantize(Decimal("0.001")) if density else None
+
+        if not row["quantity"].isdigit() or int(row["quantity"]) < 1:
+            errors.append("Qty must be a whole number (1, 2, 3 …).")
+        else:
+            clean["quantity"] = int(row["quantity"])
+
+        if not row["finished_size"]:
+            errors.append("Finished size is required.")
+
+        clean["item_type"] = item_type
+        clean["remarks"] = row["remarks"]
+
+        row["errors"] = errors
+        if errors:
+            has_errors = True
+        else:
+            row["clean"] = clean
+            # Show the server-calculated weight if the form is re-displayed
+            row["weight"] = BOMItem(**clean).calculate_weight()
+        rows.append(row)
+
+    return rows, has_errors
+
+
+def _save_bom_rows(bom, rows):
+    """
+    Save validated rows to the BOM. Existing lines are updated in place (so
+    indent sub-items that point at them stay linked); new rows are created;
+    lines no longer on the form are deleted. Weight is always recalculated.
+    """
+    existing = {item.id: item for item in bom.items.all()}
+    kept_ids = set()
+
+    for row in rows:
+        line_id = int(row["line_id"]) if row["line_id"].isdigit() else None
+        item = existing.get(line_id) or BOMItem(bom=bom)
+        for field, value in row["clean"].items():
+            setattr(item, field, value)
+        item.save()  # model save() recalculates the weight
+        kept_ids.add(item.id)
+
+    BOMItem.objects.filter(bom=bom).exclude(id__in=kept_ids).delete()
+
+
+def _row_from_item(item):
+    """Saved BOM line → row dict in the same shape the form posts."""
+    row = {}
+    for field in ROW_FIELDS:
+        if field == "line_id":
+            row[field] = str(item.id)
             continue
-
-        to_create.append(
-            BOMItem(
-                bom=bom,
-                po_item_id=po_item_id,
-                item=item,
-                size=size.strip(),
-                quantity=quantity or 0,
-                material=material,
-                remarks=remarks.strip(),
-            )
-        )
-
-    if to_create:
-        BOMItem.objects.bulk_create(to_create)
+        value = getattr(item, field)
+        if isinstance(value, Decimal):
+            value = f"{value.normalize():f}"
+        row[field] = "" if value is None else str(value)
+    row["weight"] = item.weight
+    row["errors"] = []
+    return row
 
 
 @login_required
@@ -323,35 +445,5 @@ def bom_print(request, pk):
     bom = get_object_or_404(
         BOM.objects.select_related("po", "po__company", "created_by"), pk=pk
     )
-    items = bom.items.select_related("po_item").all()
+    items = bom.items.all()
     return render(request, "bom/bom_print.html", {"bom": bom, "items": items})
-
-
-# ======================================================
-# AJAX — PO ITEMS FOR BOM FORM
-# ======================================================
-@login_required
-def bom_po_items(request):
-    """
-    GET /bom/ajax-po-items/?po_id=<id>
-    Returns JSON list of PO items for the selected PO.
-    Used by the BOM form to populate the po_item dropdown per row.
-    """
-    po_id = request.GET.get("po_id", "").strip()
-
-    if not po_id:
-        return JsonResponse({"items": []})
-
-    items = PurchaseOrderItem.objects.filter(purchase_order_id=po_id).values(
-        "id", "material_code", "material_description"
-    )
-
-    data = [
-        {
-            "id": item["id"],
-            "label": f"{item['material_code'] or '—'} | {item['material_description'][:60]}",
-        }
-        for item in items
-    ]
-
-    return JsonResponse({"items": data})

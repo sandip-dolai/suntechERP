@@ -1,0 +1,33 @@
+{% load widget_tweaks %}<tr class="item-row align-top{% if f.DELETE.value %} hidden{% endif %}">
+  <td class="pt-3.5 text-center">
+    {{ f.id }}
+    <span class="row-index-num inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600"></span>
+  </td>
+  <td>
+    {{ f.material_code|add_error_class:"input-error" }}
+    {% for e in f.material_code.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </td>
+  <td>
+    {{ f.material_description|add_class:"min-h-[38px] resize-y"|add_error_class:"input-error" }}
+    {% for e in f.material_description.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </td>
+  <td>
+    {{ f.quantity_value|add_error_class:"input-error" }}
+    {% for e in f.quantity_value.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </td>
+  <td>
+    {{ f.uom|add_error_class:"input-error" }}
+    {% for e in f.uom.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </td>
+  {% if is_admin %}
+  <td>
+    {{ f.material_value|add_error_class:"input-error" }}
+    {% for e in f.material_value.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </td>
+  {% endif %}
+  <td class="pt-2.5 text-center">
+    {{ f.DELETE|add_class:"hidden" }}
+    <button type="button" class="btn btn-icon danger remove-item" title="Remove item" aria-label="Remove item"><i class="fa fa-trash-o"></i></button>
+    {% for e in f.non_field_errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </td>
+</tr>

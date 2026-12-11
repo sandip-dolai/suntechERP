@@ -1,376 +1,284 @@
 {% extends "base/base.html" %}
 {% load static %}
 
+{% block title %}{% if mode == "edit" %}Edit BOM {{ bom.bom_no }}{% else %}Create BOM{% endif %} · Suntech ERP{% endblock %}
+{% block breadcrumb %}BOM <i class="fa fa-angle-right mx-1.5 text-slate-300"></i> <span class="text-slate-700">{% if mode == "edit" %}Edit{% else %}Create{% endif %}</span>{% endblock %}
+
 {% block content %}
-<div class="container-fluid">
-
-    <!-- ================= PAGE HEADER ================= -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">
-            {% if mode == "edit" %}
-                Edit BOM — {{ bom.bom_no }}
-            {% else %}
-                Create BOM
-            {% endif %}
-        </h4>
-        <a href="{% url 'bom:bom_list' %}" class="btn btn-secondary btn-sm">
-            Back to List
-        </a>
+<!-- ================= PAGE HEADER ================= -->
+<div class="page-header">
+    <div>
+        <h1 class="page-title">
+            {% if mode == "edit" %}Edit BOM <span class="text-slate-400">·</span> {{ bom.bom_no }}{% else %}Create BOM{% endif %}
+        </h1>
+        <p class="page-subtitle">Pick the OA number, then add the ring and plate items.</p>
     </div>
+    <div class="page-actions">
+        <a href="{% url 'bom:bom_list' %}" class="btn btn-secondary"><i class="fa fa-arrow-left"></i> Back to list</a>
+    </div>
+</div>
 
-    <form method="post" id="bom-form">
-        {% csrf_token %}
+<form method="post" id="bom-form"
+      {% if mode == "edit" %}
+      data-confirm="edit" data-confirm-title="Update BOM {{ bom.bom_no }}?" data-confirm-text="The BOM header and all item changes will be saved."
+      {% else %}
+      data-confirm="save" data-confirm-title="Create this BOM?" data-confirm-text="A new BOM number will be generated for the selected OA."
+      {% endif %}>
+    {% csrf_token %}
 
-        <!-- ================= HEADER ================= -->
-        <div class="card mb-3">
-            <div class="card-header">
-                <strong>BOM Header</strong>
+    {% if header_errors or has_row_errors %}
+    <div class="alert alert-error mb-5">
+        <i class="fa fa-exclamation-circle mt-0.5"></i>
+        <div class="space-y-0.5">
+            {% for e in header_errors %}<div>{{ e }}</div>{% endfor %}
+            {% if has_row_errors %}<div>Some items have errors — please correct the highlighted rows.</div>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ================= HEADER ================= -->
+    <section class="card mb-5">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">BOM details</h2>
+                <p class="card-subtitle">The purchase order is filled in from the OA number.</p>
             </div>
-            <div class="card-body">
-                <div class="row">
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
-                    <div class="col-md-4">
-                        <label class="form-label">Purchase Order <span class="text-danger">*</span></label>
-                        <select name="purchase_order"
-                                id="id_purchase_order"
-                                class="form-control"
-                                {% if mode == "edit" %}disabled{% endif %}
-                                required>
-                            <option value="">— Select PO —</option>
-                            {% for po in purchase_orders %}
-                                <option value="{{ po.id }}"
-                                    {% if bom and bom.po.id == po.id %}selected{% endif %}>
-                                    {{ po.po_number }} / {{ po.oa_number }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                        {% if mode == "edit" %}
-                            <input type="hidden" name="purchase_order" value="{{ bom.po.id }}">
-                        {% endif %}
-                    </div>
-
-                    <div class="col-md-3">
-                        <label class="form-label">BOM Date <span class="text-danger">*</span></label>
-                        <input type="date"
-                               name="bom_date"
-                               class="form-control"
-                               value="{{ bom.bom_date|date:'Y-m-d' }}"
-                               required>
-                    </div>
-
+                <!-- OA Number — searchable; picking an OA selects its Purchase Order -->
+                <div>
+                    <label class="label required" for="id_purchase_order">OA Number</label>
+                    <select name="purchase_order"
+                            id="id_purchase_order"
+                            class="input"
+                            data-placeholder="Select OA Number"
+                            data-search="true"
+                            {% if mode == "edit" %}disabled{% endif %}
+                            required>
+                        <option value=""></option>
+                        {% for po in purchase_orders %}
+                            <option value="{{ po.id }}"
+                                    data-po-number="{{ po.po_number }}"
+                                {% if po.id|stringformat:"s" == form_po_id %}selected{% endif %}>{{ po.oa_number }}</option>
+                        {% endfor %}
+                    </select>
                     {% if mode == "edit" %}
-                    <div class="col-md-3">
-                        <label class="form-label">BOM No</label>
-                        <input type="text" class="form-control" value="{{ bom.bom_no }}" disabled>
-                    </div>
+                        <input type="hidden" name="purchase_order" value="{{ bom.po_id }}">
                     {% endif %}
-
                 </div>
+
+                <!-- Purchase Order — read-only, filled from the chosen OA -->
+                <div>
+                    <label class="label" for="po-display">Purchase Order</label>
+                    <input type="text" id="po-display" class="input" placeholder="Auto-selected from OA"
+                           value="{{ bom.po.po_number|default:'' }}" readonly>
+                </div>
+
+                <div>
+                    <label class="label required" for="id_bom_date">BOM Date</label>
+                    <input type="date" name="bom_date" id="id_bom_date" class="input" value="{{ form_date }}" required>
+                </div>
+
+                {% if mode == "edit" %}
+                <div>
+                    <label class="label">BOM No</label>
+                    <input type="text" class="input" value="{{ bom.bom_no }}" disabled>
+                </div>
+                {% endif %}
             </div>
         </div>
+    </section>
 
-        <!-- ================= ITEMS ================= -->
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <strong>BOM Items</strong>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="add-row">
-                    + Add Item
-                </button>
+    <!-- ================= ITEMS ================= -->
+    <!-- Each item is one <tbody> with two lines, so the table fits the card on laptop screens -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title flex items-center gap-2">
+                    Items <span class="badge badge-gray" id="item-count">0</span>
+                </h2>
+                <p class="card-subtitle">Dimensions in mm · Density in g/cm³ · Weight per piece in kg (calculated)</p>
             </div>
-
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                <table class="table table-bordered table-striped table-sm mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th style="width:40px;">#</th>
-                            <th style="width:220px;">PO Item <span class="text-danger">*</span></th>
-                            <th>Item <span class="text-danger">*</span></th>
-                            <th style="width:130px;">Size</th>
-                            <th style="width:120px;">Quantity <span class="text-danger">*</span></th>
-                            <th>Material <span class="text-danger">*</span></th>
-                            <th>Remarks</th>
-                            <th style="width:70px;">Remove</th>
-                        </tr>
-                    </thead>
-                    <tbody id="bom-items-body">
-
-                        {% if items %}
-                            {% for item in items %}
-                            <tr>
-                                <td class="row-index">{{ forloop.counter }}</td>
-                                <td>
-                                    <select name="po_item_id[]"
-                                            class="form-control po-item-select"
-                                            required>
-                                        <option value="">— Select PO Item —</option>
-                                        {% for pi in po_items %}
-                                            <option value="{{ pi.id }}"
-                                                {% if item.po_item_id == pi.id %}selected{% endif %}>
-                                                {{ pi.material_code|default:"—" }} | {{ pi.material_description|truncatechars:50 }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </td>
-                                <td>
-                                    <input type="text"
-                                           name="item[]"
-                                           class="form-control"
-                                           value="{{ item.item }}"
-                                           required>
-                                </td>
-                                <td>
-                                    <input type="text"
-                                           name="size[]"
-                                           class="form-control"
-                                           value="{{ item.size }}">
-                                </td>
-                                <td>
-                                    <input type="number"
-                                           name="quantity[]"
-                                           class="form-control"
-                                           step="0.01"
-                                           min="0.01"
-                                           value="{{ item.quantity }}"
-                                           required>
-                                </td>
-                                <td>
-                                    <input type="text"
-                                           name="material[]"
-                                           class="form-control"
-                                           value="{{ item.material }}"
-                                           required>
-                                </td>
-                                <td>
-                                    <input type="text"
-                                           name="remarks[]"
-                                           class="form-control"
-                                           value="{{ item.remarks }}">
-                                </td>
-                                <td class="text-center">
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-danger remove-row"
-                                            title="Remove">
-                                        <i class="fa fa-trash"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        {% else %}
-                            <tr class="empty-row">
-                                <td colspan="8" class="text-center text-muted py-3">
-                                    Click "+ Add Item" to add BOM items
-                                </td>
-                            </tr>
-                        {% endif %}
-
-                    </tbody>
-                </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================= ACTIONS ================= -->
-        <div class="d-flex justify-content-end gap-2">
-            <a href="{% url 'bom:bom_list' %}" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-success">
-                {% if mode == "edit" %}Update BOM{% else %}Create BOM{% endif %}
+            <button type="button" class="btn btn-secondary" id="add-row">
+                <i class="fa fa-plus text-blue-600"></i> Add item
             </button>
         </div>
 
-    </form>
-</div>
+        <div class="table-wrap">
+            <table class="table-ui table-compact bom-items-table min-w-[900px] table-fixed">
+                <colgroup>
+                    <col class="w-[44px]"><col class="w-[130px]"><col><col class="w-[270px]">
+                    <col class="w-[100px]"><col class="w-[100px]"><col class="w-[84px]"><col class="w-[52px]">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th rowspan="2" class="!text-center align-middle">#</th>
+                        <th class="!border-b-0">Item type <span class="text-red-500">*</span></th>
+                        <th class="!border-b-0">Item name <span class="text-red-500">*</span></th>
+                        <th class="!border-b-0">Dimensions (mm) <span class="text-red-500">*</span></th>
+                        <th class="!border-b-0">Density <span class="text-red-500">*</span></th>
+                        <th class="!border-b-0 !text-right">Weight (kg)</th>
+                        <th class="!border-b-0">Qty <span class="text-red-500">*</span></th>
+                        <th rowspan="2"></th>
+                    </tr>
+                    <tr>
+                        <th colspan="6" class="!pt-0">
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <span>Material <span class="text-red-500">*</span></span>
+                                <span>Finished size <span class="text-red-500">*</span></span>
+                                <span>Raw material size</span>
+                                <span>Remarks</span>
+                            </div>
+                        </th>
+                    </tr>
+                </thead>
+                {% for row in rows %}
+                    {% include "bom/_bom_item_row.html" %}
+                {% empty %}
+                    <tbody class="empty-row">
+                        <tr><td colspan="8">
+                            <div class="empty-state py-10">
+                                <div class="empty-state-icon"><i class="fa fa-cubes"></i></div>
+                                <p class="empty-state-title">No items yet</p>
+                                <p class="empty-state-text">Click “Add item” to add the first ring or plate.</p>
+                            </div>
+                        </td></tr>
+                    </tbody>
+                {% endfor %}
+            </table>
+        </div>
 
-<!-- ================= JS ================= -->
-<script src="{% static 'assets/vendors/jquery/dist/jquery.min.js' %}"></script>
+        <div class="border-t border-slate-100 px-4 py-3">
+            <button type="button" class="btn btn-ghost btn-sm text-blue-600" id="add-row-bottom">
+                <i class="fa fa-plus"></i> Add another item
+            </button>
+        </div>
+    </section>
 
+    <!-- New-item template, cloned by "Add item" -->
+    <template id="bom-row-template">
+        {% include "bom/_bom_item_row.html" with row=None %}
+    </template>
+
+    <!-- ================= ACTIONS ================= -->
+    <div class="form-actions">
+        <a href="{% url 'bom:bom_list' %}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">
+            <i class="fa fa-check"></i> {% if mode == "edit" %}Update BOM{% else %}Create BOM{% endif %}
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-$(document).ready(function () {
+$(function () {
 
-    const URL_PO_ITEMS = "{% url 'bom:bom_po_items' %}";
-    let cachedPoItems  = [];  // cached after first AJAX load
+    // Dimension inputs shown for each item type (same order as the model)
+    const DIMENSIONS = {
+        RING:  ["outer_dia", "inner_dia", "length"],
+        PLATE: ["length", "width", "thickness"],
+    };
+    const table = $(".bom-items-table");
+    const EMPTY = document.querySelector("tbody.empty-row")
+        ? document.querySelector("tbody.empty-row").outerHTML
+        : `<tbody class="empty-row"><tr><td colspan="8"><div class="empty-state py-10">
+             <div class="empty-state-icon"><i class="fa fa-cubes"></i></div>
+             <p class="empty-state-title">No items yet</p>
+             <p class="empty-state-text">Click “Add item” to add the first ring or plate.</p>
+           </div></td></tr></tbody>`;
 
     // ===============================================================
-    // BUILD PO ITEM OPTIONS HTML from cached list
+    // OA → Purchase Order display
     // ===============================================================
-    function buildOptions(selectedId) {
-        let html = '<option value="">— Select PO Item —</option>';
-        $.each(cachedPoItems, function (_, pi) {
-            let sel = (String(pi.id) === String(selectedId)) ? "selected" : "";
-            html += `<option value="${pi.id}" ${sel}>${pi.label}</option>`;
+    function showPo() {
+        let opt = $("#id_purchase_order").find("option:selected");
+        $("#po-display").val(opt.val() ? opt.attr("data-po-number") : "");
+    }
+    $("#id_purchase_order").on("change", showPo);
+    if ($("#id_purchase_order").val()) showPo();
+
+    // ===============================================================
+    // ITEM TYPE → which dimension inputs are shown
+    // ===============================================================
+    function applyType(item) {
+        let dims = DIMENSIONS[item.find(".item-type-select").val()] || [];
+        item.find(".dims-hint").toggle(dims.length === 0);
+        item.find(".dim").each(function () {
+            $(this).toggleClass("hidden", !dims.includes($(this).data("dim")));
         });
-        return html;
+        calcWeight(item);
     }
 
     // ===============================================================
-    // LOAD PO ITEMS VIA AJAX
+    // WEIGHT (kg, per piece) — same formula as BOMItem.calculate_weight()
+    //   Ring : π/4 × (OD² − ID²) × L × density / 1,000,000
+    //   Plate: L × W × T × density / 1,000,000
     // ===============================================================
-    function loadPoItems(poId, callback) {
-        if (!poId) {
-            cachedPoItems = [];
-            callback([]);
-            return;
+    function num(item, name) {
+        let v = parseFloat(item.find(`[name="${name}[]"]`).val());
+        return isFinite(v) && v > 0 ? v : null;
+    }
+    function calcWeight(item) {
+        let type = item.find(".item-type-select").val();
+        let dims = (DIMENSIONS[type] || []).map(d => num(item, d));
+        let density = num(item, "density");
+        let out = "";
+        if (dims.length && density && dims.every(d => d !== null)) {
+            let volume = type === "RING"
+                ? Math.PI / 4 * (dims[0] * dims[0] - dims[1] * dims[1]) * dims[2]
+                : dims[0] * dims[1] * dims[2];
+            if (volume > 0) out = (volume * density / 1e6).toFixed(3);
         }
-        $.get(URL_PO_ITEMS, { po_id: poId }, function (data) {
-            cachedPoItems = data.items || [];
-            callback(cachedPoItems);
-        });
+        item.find(".weight-output").val(out);
     }
 
-    // ===============================================================
-    // REFRESH ALL PO ITEM SELECTS IN EXISTING ROWS
-    // ===============================================================
-    function refreshAllPoItemSelects() {
-        $("#bom-items-body .po-item-select").each(function () {
-            let current = $(this).val();
-            $(this).html(buildOptions(current));
-        });
-    }
-
-    // ===============================================================
-    // PO DROPDOWN CHANGE — reload PO items and refresh all selects
-    // ===============================================================
-    $("#id_purchase_order").on("change", function () {
-        let poId = $(this).val();
-        loadPoItems(poId, function () {
-            refreshAllPoItemSelects();
-        });
+    table.on("change", ".item-type-select", function () {
+        applyType($(this).closest("tbody.bom-item"));
+    });
+    table.on("input", ".dim-input, .density-input", function () {
+        calcWeight($(this).closest("tbody.bom-item"));
     });
 
     // ===============================================================
-    // ON PAGE LOAD — if PO is already selected (edit mode), load items
-    // ===============================================================
-    let initialPoId = $("#id_purchase_order").val();
-    if (initialPoId) {
-        loadPoItems(initialPoId, function () {
-            // In edit mode the options are already server-rendered, no refresh needed
-        });
-    }
-
-    // ===============================================================
-    // ROW INDEX
+    // ITEMS — add / remove / numbering
     // ===============================================================
     function updateRowIndexes() {
-        $("#bom-items-body tr:visible").each(function (i) {
+        let items = table.find("tbody.bom-item");
+        items.each(function (i) {
             $(this).find(".row-index").text(i + 1);
         });
+        $("#item-count").text(items.length);
     }
 
-    // ===============================================================
-    // NEW ROW TEMPLATE
-    // ===============================================================
-    function newRow() {
-        let poOptions = buildOptions("");
-        return `
-            <tr>
-                <td class="row-index"></td>
-                <td>
-                    <select name="po_item_id[]" class="form-control po-item-select" required>
-                        ${poOptions}
-                    </select>
-                </td>
-                <td>
-                    <input type="text"
-                           name="item[]"
-                           class="form-control"
-                           placeholder="Item name"
-                           required>
-                </td>
-                <td>
-                    <input type="text"
-                           name="size[]"
-                           class="form-control"
-                           placeholder="e.g. 10x20mm">
-                </td>
-                <td>
-                    <input type="number"
-                           name="quantity[]"
-                           class="form-control"
-                           step="0.01"
-                           min="0.01"
-                           placeholder="0.00"
-                           required>
-                </td>
-                <td>
-                    <input type="text"
-                           name="material[]"
-                           class="form-control"
-                           placeholder="Material type"
-                           required>
-                </td>
-                <td>
-                    <input type="text"
-                           name="remarks[]"
-                           class="form-control"
-                           placeholder="Optional">
-                </td>
-                <td class="text-center">
-                    <button type="button"
-                            class="btn btn-sm btn-outline-danger remove-row"
-                            title="Remove">
-                        <i class="fa fa-trash"></i>
-                    </button>
-                </td>
-            </tr>
-        `;
-    }
-
-    // ===============================================================
-    // ADD ROW
-    // ===============================================================
-    $("#add-row").on("click", function () {
-        let poId = $("#id_purchase_order").val();
-        if (!poId) {
-            alert("Please select a Purchase Order first.");
-            return;
-        }
-        $(".empty-row").remove();
-        $("#bom-items-body").append(newRow());
+    $("#add-row, #add-row-bottom").on("click", function () {
+        table.find("tbody.empty-row").remove();
+        let node = document.getElementById("bom-row-template")
+            .content.querySelector("tbody.bom-item").cloneNode(true);
+        table.append(node);
+        applyType($(node));
         updateRowIndexes();
-        $("#bom-items-body tr:last input:first").focus();
+        $(node).find('input[name="item[]"]').trigger("focus");
     });
 
-    // ===============================================================
-    // REMOVE ROW
-    // ===============================================================
-    $(document).on("click", ".remove-row", function () {
-        $(this).closest("tr").remove();
-        if ($("#bom-items-body tr").length === 0) {
-            $("#bom-items-body").html(`
-                <tr class="empty-row">
-                    <td colspan="8" class="text-center text-muted py-3">
-                        Click "+ Add Item" to add BOM items
-                    </td>
-                </tr>
-            `);
-        }
+    table.on("click", ".remove-row", function () {
+        $(this).closest("tbody.bom-item").remove();
+        if (!table.find("tbody.bom-item").length) table.append(EMPTY);
         updateRowIndexes();
     });
 
-    // ===============================================================
-    // SUBMIT GUARD
-    // ===============================================================
     $("#bom-form").on("submit", function () {
-        if ($("#bom-items-body tr.empty-row").length) {
-            alert("Please add at least one BOM item before saving.");
-            return false;
-        }
-        // Check all po_item selects are filled
-        let missing = false;
-        $(".po-item-select").each(function () {
-            if (!$(this).val()) {
-                missing = true;
-                $(this).addClass("is-invalid");
-            } else {
-                $(this).removeClass("is-invalid");
-            }
-        });
-        if (missing) {
-            alert("Please select a PO Item for every row.");
+        if (!table.find("tbody.bom-item").length) {
+            uiAlert({ tone: "warning", title: "No items added", text: "Add at least one BOM item before saving." });
             return false;
         }
     });
 
+    // Items rendered by the server (edit, or re-shown after an error)
+    table.find("tbody.bom-item").each(function () { applyType($(this)); });
+    updateRowIndexes();
 });
 </script>
 {% endblock %}

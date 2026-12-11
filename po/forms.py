@@ -32,43 +32,43 @@ class PurchaseOrderForm(forms.ModelForm):
         widgets = {
             "po_number": forms.TextInput(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                     "placeholder": "e.g. PO-0001",
                 }
             ),
             "oa_number": forms.TextInput(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                     "placeholder": "e.g. OA-0001",
                 }
             ),
             "po_date": forms.DateInput(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                     "type": "date",
                 }
             ),
             "delivery_date": forms.DateInput(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                     "type": "date",
                 }
             ),
-            # company rendered as select — select2 applied via JS
+            # company rendered as select — styled by the common dropdown (ms_select_assets)
             "company": forms.Select(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                     "id": "id_company",
                 }
             ),
             "department": forms.Select(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                 }
             ),
             "po_status": forms.Select(
                 attrs={
-                    "class": "form-control",
+                    "class": "input",
                 }
             ),
         }
@@ -101,33 +101,33 @@ class PurchaseOrderItemForm(forms.ModelForm):
         widgets = {
             "material_code": forms.TextInput(
                 attrs={
-                    "class": "form-control form-control-sm",
+                    "class": "input input-sm",
                     "placeholder": "Code",
                 }
             ),
             "material_description": forms.Textarea(
                 attrs={
-                    "class": "form-control form-control-sm",
+                    "class": "input input-sm",
                     "rows": 2,
                     "placeholder": "Material description",
                 }
             ),
             "quantity_value": forms.NumberInput(
                 attrs={
-                    "class": "form-control form-control-sm",
+                    "class": "input input-sm",
                     "step": "0.001",
                     "placeholder": "0.000",
                 }
             ),
             "uom": forms.TextInput(
                 attrs={
-                    "class": "form-control form-control-sm",
+                    "class": "input input-sm",
                     "placeholder": "SET",
                 }
             ),
             "material_value": forms.NumberInput(
                 attrs={
-                    "class": "form-control form-control-sm",
+                    "class": "input input-sm",
                     "step": "0.01",
                     "placeholder": "0.00",
                 }
@@ -292,7 +292,7 @@ class POProcessUpdateForm(forms.ModelForm):
         required=True,
         widget=forms.Textarea(
             attrs={
-                "class": "form-control",
+                "class": "input",
                 "rows": 2,
                 "placeholder": "Add remark (required)",
             }
@@ -304,7 +304,7 @@ class POProcessUpdateForm(forms.ModelForm):
         model = POProcess
         fields = ["current_status"]
         widgets = {
-            "current_status": forms.Select(attrs={"class": "form-select"}),
+            "current_status": forms.Select(attrs={"class": "input"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -362,7 +362,7 @@ class POProcessReadonlyForm(forms.ModelForm):
         fields = ["current_status"]
         widgets = {
             "current_status": forms.Select(
-                attrs={"class": "form-select", "disabled": True}
+                attrs={"class": "input", "disabled": True}
             )
         }
 
@@ -374,16 +374,16 @@ class POTargetForm(forms.Form):
     purchase_order = forms.ModelChoiceField(
         queryset=PurchaseOrder.objects.order_by("-id"),
         empty_label="— Select PO —",
-        widget=forms.Select(attrs={"class": "form-control", "id": "id_po_select"}),
+        widget=forms.Select(attrs={"class": "input", "id": "id_po_select"}),
     )
     month = forms.ChoiceField(
         choices=[("", "— Select Month —")] + list(MONTH_CHOICES),
-        widget=forms.Select(attrs={"class": "form-control"}),
+        widget=forms.Select(attrs={"class": "input"}),
     )
     year = forms.IntegerField(
         widget=forms.NumberInput(
             attrs={
-                "class": "form-control",
+                "class": "input",
                 "placeholder": "e.g. 2026",
                 "min": 2020,
                 "max": 2099,

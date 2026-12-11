@@ -5,7 +5,12 @@ from .models import BOM, BOMItem
 class BOMItemInline(admin.TabularInline):
     model = BOMItem
     extra = 1
-    fields = ["item", "size", "quantity", "material", "remarks"]
+    fields = [
+        "item_type", "item", "outer_dia", "inner_dia", "length", "width",
+        "thickness", "density", "weight", "quantity", "material",
+        "finished_size", "raw_material_size", "remarks",
+    ]
+    readonly_fields = ["weight"]
 
 
 @admin.register(BOM)
